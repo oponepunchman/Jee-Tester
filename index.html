@@ -91,7 +91,12 @@ table.q-table{width:auto}table.q-table th,table.q-table td{border:1px solid var(
 </style>
 </head>
 <body>
-<div id="gate" class="hidden"><div class="card"><h1 style="margin:0 0 6px">JEE Practice</h1><p class="mu">Sign in to open your questions, sessions and timer.</p><div id="g-setup" class="hidden"><input id="g-cid" placeholder="Google client ID (owner setup, once)"></div><label style="display:flex;gap:8px;margin:12px 0"><input id="g-rem" type="checkbox" checked style="width:auto">Remember me on this device</label><button class="btn p" onclick="signIn()">Sign in with Google</button><p id="g-err" class="sm" role="status"></p></div></div>
+<div id="gate" class="hidden"><form class="card" onsubmit="event.preventDefault();gEmail()" style="display:grid;gap:10px"><h1 style="margin:0">JEE Practice</h1>
+<div style="display:flex;gap:8px"><button type="button" id="g-in" class="pill on" onclick="gMode(false)">Sign in</button><button type="button" id="g-up" class="pill" onclick="gMode(true)">Create account</button></div>
+<input id="g-name" class="hidden" placeholder="Your name" autocomplete="name"><input id="g-mail" type="email" placeholder="Email" autocomplete="email"><input id="g-pass" type="password" placeholder="Password" autocomplete="current-password">
+<label style="display:flex;gap:8px"><input id="g-rem" type="checkbox" checked style="width:auto" onchange="gRemember()">Remember me on this device</label>
+<button class="btn p" id="g-go" style="justify-content:center">Sign in</button><button type="button" class="btn" style="justify-content:center" onclick="gGoogle()">Continue with Google</button>
+<button type="button" id="g-forgot" class="btn s" style="border:0;justify-content:center" onclick="gForgot()">Forgot password?</button><p id="g-err" class="sm" role="status" style="margin:0"></p></form></div>
 <div id="portal" class="hidden">
 <header class="top"><div class="brand"><i>JEE</i><span>Practice Platform</span></div>
 <nav class="tabs"><button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button><button class="tab" data-v="data">Data &amp; Backup</button><button class="tab" data-v="settings">Settings</button></nav>
@@ -853,8 +858,6 @@ document.addEventListener("keydown",e=>{if(!act||$("cbt").classList.contains("hi
   if(q&&q.type!=="numerical"){const m={1:"A",2:"B",3:"C",4:"D",A:"A",B:"B",C:"C",D:"D"};if(m[k]){e.preventDefault();pick(m[k]);return}}
   if(e.key==="ArrowRight"||k==="N"){e.preventDefault();saveNext()}else if(e.key==="ArrowLeft"||k==="P"){e.preventDefault();nav(-1)}else if(k==="M"){e.preventDefault();markNext()}else if(k==="X"||e.key==="Delete"){e.preventDefault();clearResp()}else if(k==="S"&&act.mode==="practice"){e.preventDefault();toggleSol()}});
 window.addEventListener("error",e=>console.error(e.error));
-/* ===== CONFIG: paste your OAuth Web client ID here once (it is not a secret) ===== */
-const GOOGLE_CLIENT_ID="";
 /* ---- themes: name|mode|bg sf sf2 border text muted accent accent2 timer onAccent onTimer ---- */
 const TH={light:"Classic light|light|f4f6fb ffffff f8fafc dde3ee 0f172a 5b6578 4f46e5 7c3aed f97316 ffffff ffffff",
 dark:"Classic dark|dark|0b1020 141b2e 1a2238 27314c e6eaf5 97a3bd 818cf8 a78bfa f97316 0b1020 ffffff",
@@ -915,27 +918,36 @@ async function rdFind(name,tag=""){const n=++rdSeq,o=$("rd-list");o.textContent=
 function rdShow(l,empty){rdL=l;const f=new Set(rdFavs().map(s=>s.id)),o=$("rd-list");o.innerHTML=l.map((s,i)=>`<div class="trk"><div style="min-width:0"><b>${esc(s.name)}</b><div class="sm mu">${esc(s.info)}</div></div><div style="display:flex;gap:6px"><button class="btn s" onclick="rdFav(${i},this)" aria-label="Save station">${f.has(s.id)?"★":"☆"}</button><button class="btn p s" onclick="rdPlay(${i})">Play</button></div></div>`).join("")||`<p class="mu">${esc(empty)}</p>`}
 function rdPlay(i){const s=rdL[i],a=$("rd-audio");a.src=s.url;set$("rd-now",s.name);a.play().catch(()=>{});rdApi("url/"+encodeURIComponent(s.id)).catch(()=>{})}
 function rdFav(i,b){const s=rdL[i];let f=rdFavs();const has=f.some(x=>x.id===s.id);f=has?f.filter(x=>x.id!==s.id):[...f,s];lsSet(LS_FAV,f);b.textContent=has?"☆":"★";autoBackup()}
-/* ---- sign-in gate ---- */
-const LS_SES="jee_pro_session",LS_OWN="jee_pro_owner",TOK="jee_pro_tok";
-const cid=()=>GOOGLE_CLIENT_ID||(lsGet(LS_CLOUD)||{}).cid||"";
-const sesGet=()=>{try{return JSON.parse(localStorage.getItem(LS_SES)||sessionStorage.getItem(LS_SES))}catch{return null}};
-const mask=m=>String(m).replace(/^(.{2})[^@]*/,"$1•••");
-const gMsg=t=>set$("g-err",t);
-async function whoAmI(){const t=await getToken(true),u=await(await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+t}})).json();if(!u.sub)throw new Error("Google did not confirm your account. Try again.");
- const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.sub)))].map(x=>x.toString(16).padStart(2,"0")).join("");
- if(lsGet(LS_OWN)&&lsGet(LS_OWN)!==h){ctoken="";cexp=0;throw new Error("This browser holds another account's data. Sign in with that account.")}
- try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp]))}catch{}return{h,email:u.email||""}}
-async function signIn(){const id=cid()||($("g-cid")?.value||"").trim();if(!/\.apps\.googleusercontent\.com$/.test(id))return gMsg("Enter your Google client ID first.");
- cloud.cid=id;cloud.email="";gMsg("Waiting for Google…");try{const s=await whoAmI();lsSet(LS_OWN,s.h);($("g-rem").checked?localStorage:sessionStorage).setItem(LS_SES,JSON.stringify(s));lsSet(LS_CLOUD,{auto:true,...(lsGet(LS_CLOUD)||{}),cid:id,email:s.email});await unlock();cloudSync()}catch(e){gMsg(e.message)}}
-async function unlock(){try{[ctoken,cexp]=JSON.parse(sessionStorage.getItem(TOK))||["",0]}catch{}$("gate").classList.add("hidden");$("portal").classList.remove("hidden");await init()}
-function boot(){applyTheme();const s=sesGet();if(s&&s.h===lsGet(LS_OWN))return unlock();
- $("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Google sign-in works only from a web address, such as your GitHub Pages link.");
- if(!cid())$("g-setup").classList.remove("hidden");gsiLoad().catch(e=>gMsg(e.message))}
-async function signOut(){if(!confirm("Sign out? The app locks until you sign in again. Your data stays saved."))return;flush();if(ctoken)await cloudSync();localStorage.removeItem(LS_SES);sessionStorage.removeItem(LS_SES);sessionStorage.removeItem(TOK);location.reload()}
-function cloudBoot(){if(!cloud.email)return;cloud.cid=cid();if(ctoken&&Date.now()<cexp){if(cloud.auto)cloudSync()}else{cloud.need=true;if(view==="home")rHome();cUi()}}
-async function cloudReconnect(){cloud.err="";try{ctoken="";await whoAmI();cloud.need=false;await cloudSync()}catch(e){cloud.err=e.message}cUi();if(view==="home")rHome()}
+/* ---- Firebase sign-in (these config values are meant to be public) ---- */
+const FB_CFG={apiKey:"AIzaSyBuBEV24I9DP5nOhLrtIcz0BsQl0YvGIWs",authDomain:"jee-tester.firebaseapp.com",projectId:"jee-tester",storageBucket:"jee-tester.firebasestorage.app",messagingSenderId:"326318604330",appId:"1:326318604330:web:c356e2c9faea818ae90353"};
+const FB_URL="https://www.gstatic.com/firebasejs/13.4.0/firebase-",LS_OWN="jee_pro_owner",LS_REM="jee_pro_remember",TOK="jee_pro_tok";
+let FA=null,auth=null,newAcc=false;
+const gMsg=t=>set$("g-err",t),mask=m=>String(m).replace(/^(.{2})[^@]*/,"$1•••");
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const gUser=()=>auth?.currentUser?.providerData.find(p=>p.providerId==="google.com");
+const FBERR={"auth/invalid-credential":"Wrong email or password.","auth/email-already-in-use":"This email already has an account. Sign in instead.","auth/weak-password":"Use a password with at least 6 characters.","auth/invalid-email":"Enter a valid email address.","auth/missing-password":"Enter your password.","auth/popup-blocked":"Allow pop-ups for this site, then try again.","auth/popup-closed-by-user":"The Google window was closed.","auth/unauthorized-domain":"Add this website under Authentication, Settings, Authorized domains in Firebase.","auth/operation-not-allowed":"This sign-in method is not enabled in Firebase.","auth/network-request-failed":"No connection. Check your internet.","auth/too-many-requests":"Too many attempts. Wait a few minutes.","auth/user-mismatch":"Choose the Google account linked to this login.","auth/credential-already-in-use":"That Google account already has its own login here. Sign out and use Continue with Google."};
+const fbErr=e=>FBERR[e.code]||e.message;
+function gProvider(){const p=new FA.GoogleAuthProvider();p.addScope("https://www.googleapis.com/auth/drive.appdata");const g=gUser();p.setCustomParameters(g?{login_hint:g.email}:{prompt:"select_account"});return p}
+function keepToken(res){ctoken=FA.GoogleAuthProvider.credentialFromResult(res)?.accessToken||"";cexp=Date.now()+3500000;try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp]))}catch{}}
+function getToken(){return ctoken&&Date.now()<cexp-60000?Promise.resolve(ctoken):Promise.reject(new Error("Press Reconnect"))}
+function gMode(n){newAcc=n;$("g-name").classList.toggle("hidden",!n);$("g-go").textContent=n?"Create account":"Sign in";$("g-pass").autocomplete=n?"new-password":"current-password";$("g-in").classList.toggle("on",!n);$("g-up").classList.toggle("on",n);$("g-forgot").classList.toggle("hidden",n);gMsg("")}
+async function gEmail(){if(!auth)return;const m=$("g-mail").value.trim(),p=$("g-pass").value,n=$("g-name").value.trim();if(newAcc&&!n)return gMsg("Enter your name.");gMsg("Please wait…");
+ try{const r=await (newAcc?FA.createUserWithEmailAndPassword:FA.signInWithEmailAndPassword)(auth,m,p);if(newAcc)await FA.updateProfile(r.user,{displayName:n});await enter()}catch(e){gMsg(fbErr(e))}}
+async function gGoogle(){if(!auth)return;try{keepToken(await FA.signInWithPopup(auth,gProvider()));await enter();cloudSync()}catch(e){gMsg(fbErr(e))}}
+async function gForgot(){const m=$("g-mail").value.trim();if(!m)return gMsg("Type your email first.");try{await FA.sendPasswordResetEmail(auth,m);gMsg("If that email has an account, a reset link is on its way. Check spam too.")}catch(e){gMsg(fbErr(e))}}
+const gRemember=()=>{const on=$("g-rem").checked;lsSet(LS_REM,on);return FA&&FA.setPersistence(auth,on?FA.browserLocalPersistence:FA.browserSessionPersistence)};
+async function enter(){const u=auth.currentUser,h=await sha(u.uid),g=gUser(),own=lsGet(LS_OWN);
+ if(own&&own!==h&&!(g&&own===await sha(g.uid))){await FA.signOut(auth);ctoken="";throw new Error("This browser holds another account's data. Sign in with that account.")}
+ lsSet(LS_OWN,h);try{[ctoken,cexp]=JSON.parse(sessionStorage.getItem(TOK))||["",0]}catch{}
+ $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();cloud.cid="firebase";cloud.email=g?.email||"";cloud.need=false;cSave()}
+async function boot(){applyTheme();$("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Sign-in works only from your website address.");
+ gMsg("Loading…");try{const[app,a]=await Promise.all([import(FB_URL+"app.js"),import(FB_URL+"auth.js")]);FA=a;auth=a.getAuth(app.initializeApp(FB_CFG));$("g-rem").checked=lsGet(LS_REM)!==false;await auth.authStateReady();await gRemember();gMsg("");if(auth.currentUser)await enter()}catch(e){gMsg(auth?fbErr(e):"Could not load sign-in. Check your internet or ad blocker, then reload.")}}
+async function signOut(){if(!confirm("Sign out? Your data stays saved on this device."))return;flush();if(ctoken)await cloudSync();await FA.signOut(auth);sessionStorage.removeItem(TOK);location.reload()}
+async function cloudReconnect(){cloud.err="";try{const u=auth.currentUser;keepToken(await (gUser()?FA.reauthenticateWithPopup:FA.linkWithPopup)(u,gProvider()));cloud.email=gUser().email;cloud.need=false;cSave();await cloudSync()}catch(e){cloud.err=fbErr(e)}cUi();if(view==="home")rHome()}
+function cloudBoot(){if(!cloud.email)return;if(ctoken&&Date.now()<cexp){if(cloud.auto)cloudSync()}else{cloud.need=true;if(view==="home")rHome();cUi()}}
 function cUi(){if($("cl-card")&&(view==="data"||view==="settings"))$("cl-card").outerHTML=cloudCard()}
-function cloudCard(){const st=cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(mask(cloud.email))}</b>. ${st}</p><label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="${cloud.need?"cloudReconnect()":"cloudSync()"}">${cloud.need?"Reconnect":"Sync now"}</button><button class="btn" onclick="signOut()">Sign out</button><button class="btn d" onclick="cloudDel()">Delete cloud backup</button></div></div>`}
+function cloudCard(){const u=auth?.currentUser,on=!!cloud.email,st=!on?"Google Drive is not connected, so your data is saved only on this device.":cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";
+ return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(u?.displayName||mask(u?.email||""))}</b></p><p class="mu">${st}${!on&&cloud.err?" "+esc(cloud.err):""}</p>${on?`<label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label>`:""}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="${!on||cloud.need?"cloudReconnect()":"cloudSync()"}">${!on?"Connect Google Drive":cloud.need?"Reconnect":"Sync now"}</button><button class="btn" onclick="signOut()">Sign out</button>${on?`<button class="btn d" onclick="cloudDel()">Delete cloud backup</button>`:""}</div></div>`}
 boot();
 </script>
 </body>
