@@ -82,15 +82,22 @@ table.q-table{width:auto}table.q-table th,table.q-table td{border:1px solid var(
 .mobt{display:none}
 @media(max-width:600px){.md th,.md td{padding:6px 4px;font-size:12px}.md .sm{font-size:11px}.mbd{padding:10px}}
 @media(max-width:900px){.main{grid-template-columns:1fr}.side{position:fixed;right:0;top:0;bottom:0;width:290px;transform:translateX(100%);transition:.25s;z-index:60;box-shadow:var(--sh)}.side.open{transform:none}.mobt{display:inline-flex}.qs{padding:14px}.brand span{display:none}}
+.btn.p,.tab.on,.pill.on,.qn,.btn.v{color:var(--onpr)}.fbtn,.mini button:not(.x){color:var(--onfo)}.bdg.b,[data-theme=dark] .bdg.b{background:color-mix(in srgb,var(--pr) 22%,var(--sf));color:var(--tx)}
+.thg{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.thc{border:2px solid var(--bd);background:var(--sf);border-radius:12px;padding:8px;text-align:left;font-weight:600}.thc.on{border-color:var(--pr)}.thc span{display:flex;height:34px;border-radius:7px;overflow:hidden;margin-bottom:6px}.thc i{flex:1}
+.dgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:8px;grid-auto-flow:row dense;column-gap:14px}.dcard{position:relative;display:flex;flex-direction:column;align-self:start;margin:0;min-width:0}.db{flex:1;min-height:0;overflow:auto}.dt,.rz{display:none}.rdl{max-height:300px;overflow:auto}
+.edit .dcard{border:2px dashed var(--pr)}.edit .dh{cursor:grab;touch-action:none;user-select:none}.edit .dt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}.edit .rz{display:block;position:absolute;right:0;bottom:0;width:28px;height:28px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--pr) 50%);border-radius:0 0 16px 0}.edit iframe{pointer-events:none}.dcard.drag{opacity:.7}
+@media(max-width:800px){.dcard{grid-column:1/-1!important}}
+#gate{min-height:100vh;display:grid;place-items:center;padding:20px}#gate .card{width:min(420px,100%)}
 </style>
 </head>
 <body>
-<div id="portal">
+<div id="gate" class="hidden"><div class="card"><h1 style="margin:0 0 6px">JEE Practice</h1><p class="mu">Sign in to open your questions, sessions and timer.</p><div id="g-setup" class="hidden"><input id="g-cid" placeholder="Google client ID (owner setup, once)"></div><label style="display:flex;gap:8px;margin:12px 0"><input id="g-rem" type="checkbox" checked style="width:auto">Remember me on this device</label><button class="btn p" onclick="signIn()">Sign in with Google</button><p id="g-err" class="sm" role="status"></p></div></div>
+<div id="portal" class="hidden">
 <header class="top"><div class="brand"><i>JEE</i><span>Practice Platform</span></div>
-<nav class="tabs"><button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button><button class="tab" data-v="data">Data &amp; Backup</button></nav>
-<button class="btn s" onclick="toggleTheme()" title="Dark / light">&#9680; Theme</button></header>
+<nav class="tabs"><button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button><button class="tab" data-v="data">Data &amp; Backup</button><button class="tab" data-v="settings">Settings</button></nav>
+</header>
 <main class="wrap"><div id="resume"></div>
-<section id="v-home"></section><section id="v-practice" class="hidden"></section><section id="v-sessions" class="hidden"></section><section id="v-focus" class="hidden"></section><section id="v-bank" class="hidden"></section><section id="v-history" class="hidden"></section><section id="v-data" class="hidden"></section></main></div>
+<section id="v-home"></section><section id="v-practice" class="hidden"></section><section id="v-sessions" class="hidden"></section><section id="v-focus" class="hidden"></section><section id="v-bank" class="hidden"></section><section id="v-history" class="hidden"></section><section id="v-data" class="hidden"></section><section id="v-settings" class="hidden"></section></main></div>
 
 <div id="cbt" class="shell hidden">
 <div class="sh"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="c-title"></b><span id="c-mode" class="bdg a"></span></div>
@@ -179,7 +186,7 @@ async function init(){
    if(old&&!old.submitted&&old.sessionId&&!sessions.some(x=>x.sessionId===old.sessionId)){act=old;saveAct();act=null}if(old)idbDel(LS_ACTIVE)}
   qst=(await getMeta(LS_QS))||{};aisol=(await getMeta(LS_SOL))||{};figs=(await getMeta(LS_FIG))||{};notes=(await getMeta(LS_NOTE))||{};const dl=await getMeta(LS_DAY);dayLog=dl||{};if(!dl)backfillDays();goal=+lsGet(LS_GOAL)||20;bk.last=+lsGet(LS_BKT)||0;flog=(await getMeta(LS_FLOG))||{};cds=(await getMeta(LS_CD))||[];tracks=(await getMeta(LS_TRK))||DEF_TRACKS.map(t=>({...t}));closedSess=(await getMeta(LS_CLOSED))||[];cLoad();
   if(db){bk.h=await idbGet(BKH);if(bk.h)try{bk.need=(await bk.h.queryPermission({mode:"readwrite"}))!=="granted"}catch{bk.h=null}}
-  document.documentElement.dataset.theme=lsGet(LS_TH)||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+  applyTheme();
   ready=true;show("home");registerSW();fcInit();setTimeout(cloudBoot,1200);
 }
 function toast(m){const e=$("toast");e.textContent=m;e.classList.remove("hidden");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.add("hidden"),2400)}
@@ -245,8 +252,8 @@ const noteBox=q=>notes[q.id]&&notes[q.id].note?`<div class="sm" style="border-le
 
 /* ---- navigation ---- */
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>show(b.dataset.v));
-function show(v){view=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));["home","practice","sessions","focus","bank","history","data"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
-  ({home:rHome,practice:rPractice,sessions:rSessions,focus:rFocus,bank:rBank,history:rHist,data:rData})[v]();rResume();updTab();fcUpdate()}
+function show(v){view=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));["home","practice","sessions","focus","bank","history","data","settings"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
+  ({home:rHome,practice:rPractice,sessions:rSessions,focus:rFocus,bank:rBank,history:rHist,data:rData,settings:rSettings})[v]();rResume();updTab();fcUpdate()}
 /* ---- dashboard ---- */
 function stats(list){let a=0,c=0,i=0;list.forEach(q=>{const s=qst[q.id];if(s){a++;s.r==="correct"?c++:i++}});return{t:list.length,a,c,i,u:list.length-a,acc:a?Math.round(c/a*1000)/10:0}}
 function rHome(){const g=stats(bank);
@@ -606,7 +613,7 @@ function progressCard(){const t=dayLog[dk()]||{n:0,c:0},{cur,best}=streaks(),pct
   <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:16px"><div class="scroll"><h3>Practice calendar</h3><svg width="${17*16}" height="${7*16}" viewBox="0 0 ${17*16} ${7*16}">${cells}</svg></div><div class="scroll"><h3>Last 14 days <span class="sm mu">(green = correct)</span></h3><svg width="${14*28}" height="120" viewBox="0 0 ${14*28} 120">${bars}</svg></div></div>
   <h3 style="margin-top:14px">Trend</h3>${trend}</div>`}
 /* ---- automatic backup (Chrome / Edge write into a file you choose) ---- */
-function backupPayload(){return{app:"jee-practice",saved:new Date().toISOString(),bank,history:hist,qstats:qst,aisol,figs,notes,days:dayLog,goal,sessions,focus:flog,countdowns:cds,tracks:tracks.filter(t=>t.type!=="file"),focusCfg:{set:fc.set,earned:fc.earned,done:fc.done},closed:closedSess}}
+function backupPayload(){return{app:"jee-practice",saved:new Date().toISOString(),bank,history:hist,qstats:qst,aisol,figs,notes,days:dayLog,goal,sessions,focus:flog,countdowns:cds,tracks:tracks.filter(t=>t.type!=="file"),focusCfg:{set:fc.set,earned:fc.earned,done:fc.done},closed:closedSess,prefs:{theme:lsGet(LS_TH),layout:lsGet(LS_LAY),favs:lsGet(LS_FAV),src:fc.src}}}
 function markBackup(){bk.last=Date.now();lsSet(LS_BKT,bk.last)}
 async function writeBackup(ask){const h=bk.h;if(!h)return false;try{let p=await h.queryPermission({mode:"readwrite"});if(p!=="granted"&&ask)p=await h.requestPermission({mode:"readwrite"});if(p!=="granted"){bk.need=true;return false}
   const w=await h.createWritable();await w.write(JSON.stringify(backupPayload()));await w.close();bk.need=false;bk.err="";markBackup();return true}catch(e){bk.err=e.message;return false}}
@@ -813,6 +820,7 @@ function cloudMerge(v){const r={q:0,h:0};if(!v||typeof v!=="object")return r;
   if(Array.isArray(v.countdowns)){v.countdowns.forEach(c=>{if(c&&c.id&&!cds.some(x=>x.id===c.id))cds.push(c)});putMeta(LS_CD,cds)}
   if(Array.isArray(v.tracks)){v.tracks.forEach(t=>{if(t&&t.id&&!tracks.some(x=>x.id===t.id))tracks.push(t)});putMeta(LS_TRK,tracks)}
   if(v.focusCfg){(v.focusCfg.earned||[]).forEach(n=>{if(!fc.earned.includes(n))fc.earned.push(n)});fc.done=Math.max(fc.done,v.focusCfg.done||0);fcSave()}
+  const p=v.prefs;if(p){if(p.theme&&!lsGet(LS_TH)){lsSet(LS_TH,p.theme);applyTheme()}if(p.layout&&!lsGet(LS_LAY))lsSet(LS_LAY,p.layout);if(p.favs){const f=rdFavs();lsSet(LS_FAV,f.concat(p.favs.filter(x=>!f.some(y=>y.id===x.id))))}if(p.src&&!fc.src){fc.src=p.src;fcSave()}}
   updTab();return r}
 async function cloudSync(pullOnly){if(cloud.busy||!cloud.cid||!cloud.email)return;cloud.busy=true;cloud.err="";cUi();
   try{const f=await cFind();let got=null,extra=[],v=null;if(f&&String(f.version)!==String(cloud.ver)){v=await cPull(f);got=cloudMerge(v)}else if(f&&delIds.length&&!pullOnly)v=await cPull(f);
@@ -845,7 +853,90 @@ document.addEventListener("keydown",e=>{if(!act||$("cbt").classList.contains("hi
   if(q&&q.type!=="numerical"){const m={1:"A",2:"B",3:"C",4:"D",A:"A",B:"B",C:"C",D:"D"};if(m[k]){e.preventDefault();pick(m[k]);return}}
   if(e.key==="ArrowRight"||k==="N"){e.preventDefault();saveNext()}else if(e.key==="ArrowLeft"||k==="P"){e.preventDefault();nav(-1)}else if(k==="M"){e.preventDefault();markNext()}else if(k==="X"||e.key==="Delete"){e.preventDefault();clearResp()}else if(k==="S"&&act.mode==="practice"){e.preventDefault();toggleSol()}});
 window.addEventListener("error",e=>console.error(e.error));
-init();
+/* ===== CONFIG: paste your OAuth Web client ID here once (it is not a secret) ===== */
+const GOOGLE_CLIENT_ID="";
+/* ---- themes: name|mode|bg sf sf2 border text muted accent accent2 timer onAccent onTimer ---- */
+const TH={light:"Classic light|light|f4f6fb ffffff f8fafc dde3ee 0f172a 5b6578 4f46e5 7c3aed f97316 ffffff ffffff",
+dark:"Classic dark|dark|0b1020 141b2e 1a2238 27314c e6eaf5 97a3bd 818cf8 a78bfa f97316 0b1020 ffffff",
+lagoon:"Deep lagoon|dark|0b132b 1c2541 243050 3a506b eef6f7 a9bccd 5bc0be 3a506b 5bc0be 0b132b 0b132b",
+berry:"Berry dusk|dark|162a58 1d356d 2c3570 86396e f6eefa c3b6da c23e73 86396e c23e73 ffffff ffffff",
+sunset:"Ultraviolet sunset|dark|23004f 330072 40108a 8c0dce fbf3ff cdb6ee ec5f0a 8c0dce f3b33e ffffff 23004f",
+crimson:"Carbon red|dark|171717 222222 2c2c2c 444444 ededed aaaaaa da0037 8f1d3a da0037 ffffff ffffff",
+plum:"Plum rose|dark|311d3f 3d2249 522546 88304e fbeef2 d0aec0 e23e57 88304e e23e57 ffffff ffffff",
+harbor:"Harbor blue|light|f9f7f7 ffffff dbe2ef c5d0e3 112d4e 4a5f7d 3f72af 112d4e 3f72af ffffff ffffff",
+forest:"Forest night|dark|0f1d17 172a21 1f362a 31503e e8f3ec 9fbcaa 6fcf8e 3f8f6b e8b04b 0f1d17 0f1d17",
+oled:"True black|dark|000000 0d0d0f 17171a 2a2a30 f2f2f2 9a9aa3 4cc2ff 7a7cff ffb020 000000 000000",
+frost:"Frost|dark|2e3440 3b4252 434c5e 56607a eceff4 b8c2d6 88c0d0 81a1c1 ebcb8b 2e3440 2e3440",
+mint:"Mint|light|eefaf5 ffffff e0f3ea c3e2d4 123529 4d6e61 0f7a5a 2b6f8a c2560c ffffff ffffff",
+sakura:"Sakura|light|fdf1f5 ffffff fbe4ec f0c9d7 4a1a2c 85596b b8325f 7b4397 b8325f ffffff ffffff",
+sepia:"Sepia reading|light|f3ead8 fbf5e9 ece0c8 d9c8a5 3b2f1e 706047 8a4b1f 5f6b2d a65312 ffffff ffffff"};
+const themeId=()=>{const t=lsGet(LS_TH);return TH[t]?t:matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"};
+function applyTheme(id=themeId()){const[,mode,c]=TH[id].split("|"),v=c.split(" "),s=document.documentElement.style;document.documentElement.dataset.theme=mode;
+ ["bg","sf","sf2","bd","tx","mu","pr","pu","fo","onpr","onfo"].forEach((k,i)=>s.setProperty("--"+k,"#"+v[i]));s.setProperty("--pr2","color-mix(in srgb,#"+v[6]+" 82%,#000)")}
+function setTheme(id){lsSet(LS_TH,id);applyTheme(id);rSettings();autoBackup()}
+function setSrc(v){fc.src=v;fcSave();if($("mu-card"))rMusic();rSettings()}
+function rSettings(){const src=fc.src==="yt"?"yt":"radio";$("v-settings").innerHTML=`<div class="card"><h2>Theme</h2><div class="thg">${Object.keys(TH).map(id=>{const[n,,c]=TH[id].split("|"),v=c.split(" ");return`<button class="thc ${themeId()===id?"on":""}" aria-pressed="${themeId()===id}" onclick="setTheme('${id}')"><span>${[0,1,3,6,8].map(i=>`<i style="background:#${v[i]}"></i>`).join("")}</span>${n}</button>`}).join("")}</div></div>
+<div class="card"><h2>Focus music source</h2><div style="display:flex;gap:12px;align-items:center"><b>Radio Browser</b><button class="sw ${src==="yt"?"on":""}" role="switch" aria-checked="${src==="yt"}" aria-label="Use YouTube" onclick="setSrc('${src==="yt"?"radio":"yt"}')"></button><b>YouTube and my files</b></div></div>
+<div class="card"><h2>Timer layout</h2><p class="mu">Open Timer and press Customize layout to drag and resize cards.</p><button class="btn" onclick="layReset();toast('Layout reset')">Reset layout</button></div>${cloudCard()}`}
+/* ---- movable, resizable timer cards ---- */
+const LS_LAY="jee_pro_layout",LDEF={timer:[0,4,0],activity:[1,4,0],music:[2,4,0],ach:[3,4,0],cd:[4,4,0]};let lay=null,layEdit=false,layRO=null;
+const layLoad=()=>{const s=lsGet(LS_LAY)||{};lay={};for(const k in LDEF)lay[k]=[...(s[k]||LDEF[k])]},layKeys=()=>Object.keys(lay).sort((a,b)=>lay[a][0]-lay[b][0]),dc=k=>document.querySelector(`.dcard[data-k="${k}"]`);
+function layFit(e){e.style.gridRowEnd="span "+Math.ceil((e.offsetHeight+14)/8)}
+function layApply(){for(const k in lay){const e=dc(k);if(!e)continue;const[o,w,h]=lay[k];e.style.order=o;e.style.gridColumn="span "+w;e.style.height=h?h+"px":"";layFit(e)}}
+const laySave=()=>{lsSet(LS_LAY,lay);layApply();autoBackup()};
+function layMove(k,to){const a=layKeys(),i=a.indexOf(k);a.splice(i,1);a.splice(Math.max(0,Math.min(a.length,to)),0,k);a.forEach((x,n)=>lay[x][0]=n);layApply()}
+function layStep(k,d){layMove(k,layKeys().indexOf(k)+d);laySave()}
+function layW(k,d){lay[k][1]=Math.max(3,Math.min(12,lay[k][1]+d));laySave()}
+function layReset(){lsSet(LS_LAY,{});layLoad();layApply()}
+function layToggle(){layEdit=!layEdit;$("fc-root").classList.toggle("edit",layEdit);$("lay-btn").textContent=layEdit?"Done":"Customize layout";layApply()}
+document.addEventListener("pointerdown",e=>{if(!layEdit||e.button)return;const rz=e.target.closest(".rz"),dh=e.target.closest(".dh");if(!rz&&(!dh||e.target.closest("button")))return;
+ const c=e.target.closest(".dcard"),k=c.dataset.k,x=e.clientX,y=e.clientY,w=lay[k][1],h=c.offsetHeight,col=($("fc-root").clientWidth+14)/12;let last=null;e.preventDefault();c.classList.add("drag");
+ const mv=ev=>{if(rz){lay[k][1]=Math.max(3,Math.min(12,Math.round(w+(ev.clientX-x)/col)));lay[k][2]=Math.max(160,Math.min(1400,Math.round(h+ev.clientY-y)));layApply();return}
+  if(ev.clientY<70)scrollBy(0,-14);else if(ev.clientY>innerHeight-70)scrollBy(0,14);
+  const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest(".dcard"),tk=t&&t!==c?t.dataset.k:null;if(tk&&tk!==last)layMove(k,lay[tk][0]);last=tk};
+ const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);c.classList.remove("drag");laySave()};
+ addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)});
+const card=(k,title,body)=>`<div class="fcard dcard" data-k="${k}"><div class="dh"><div class="ftitle">${title}</div><span class="dt"><button class="btn s" onclick="layStep('${k}',-1)" aria-label="Move earlier">↑</button><button class="btn s" onclick="layStep('${k}',1)" aria-label="Move later">↓</button><button class="btn s" onclick="layW('${k}',-1)" aria-label="Narrower">−</button><button class="btn s" onclick="layW('${k}',1)" aria-label="Wider">+</button><button class="btn s" onclick="lay['${k}'][2]=0;laySave()">Auto height</button></span></div><div class="db">${body}</div><span class="rz" title="Drag to resize"></span></div>`;
+function rFocus(){if(!$("fc-root")){layLoad();const tm=`<div class="frow">Auto-start<button class="sw" id="sw-auto" onclick="fcOpt('auto')" aria-label="Auto-start"></button></div><div class="frow">Mini timer<button class="sw" id="sw-mini" onclick="fcOpt('mini')" aria-label="Mini timer"></button></div>
+<div class="ftabs">${Object.entries(FM).map(([m,l])=>`<button class="ftab" data-m="${m}" onclick="fcMode('${m}')">${l}</button>`).join("")}</div><div class="fdir" id="fc-dir"></div><div class="ficons"><button onclick="fcSettings()" aria-label="Settings">⚙</button><button onclick="fcInfo()" aria-label="Info">ⓘ</button><button onclick="fcFS(true)" aria-label="Full screen">⛶</button></div>
+<div class="bigt" id="fc-time"></div><div class="sm mu" id="fc-sub" style="text-align:center"></div><div class="fbar"><div id="fc-bar"></div></div><div class="fstat" id="fc-status"></div><div class="fdots" id="fc-dots"></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="fbtn" id="fc-btn" onclick="fcToggle()">Start</button><button class="btn" onclick="fcReset()">Reset</button><button class="btn" onclick="fcSkip()">Skip</button></div>`;
+ $("v-focus").innerHTML=`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn" id="lay-btn" onclick="layToggle()">Customize layout</button></div><div id="fc-root" class="dgrid">${card("timer","Timer",tm)+card("activity","Activity",'<div id="fc-act"></div>')+card("music","Focus music",'<div id="mu-card"></div>')+card("ach","Achievements",'<div id="fc-ach"></div>')+card("cd","Countdown",'<div id="fc-cd"></div>')}</div>`;
+ layRO=new ResizeObserver(a=>a.forEach(x=>layFit(x.target)));document.querySelectorAll(".dcard").forEach(e=>layRO.observe(e));rMusic();layApply()}
+ rFcAct();rFcAch();rFcCd();fcUpdate()}
+function rMusic(){const e=$("mu-card");if(fc.src==="yt"){e.innerHTML=`<b id="mu-name"></b><div class="sm mu" id="mu-sub"></div><div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap"><button class="btn s" onclick="muStep(-1)">Previous</button><button class="btn s" onclick="muStep(1)">Next</button><button class="btn s" onclick="muManage()">Manage songs</button><button class="btn s ${fc.shuffle?"p":""}" id="mu-shuf" onclick="muShuffle()">Shuffle</button></div><div id="fc-player"></div><div id="mu-links"></div>`;muPlay(fc.track,false);return}
+ e.innerHTML=`<b id="rd-now">Pick a station</b><audio id="rd-audio" controls preload="none" style="width:100%;margin:8px 0" onerror="set$('rd-now','This station did not play. Try another.')"></audio><div style="display:flex;gap:6px"><input id="rd-q" placeholder="Search station name" onkeydown="if(event.key==='Enter')rdFind(this.value)"><button class="btn s" onclick="rdFind($('rd-q').value)">Search</button></div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${["lofi","classical","ambient","piano","jazz"].map(t=>`<button class="pill" onclick="rdFind('','${t}')">${t}</button>`).join("")}<button class="pill" onclick="rdShow(rdFavs(),'No saved stations yet. Press ☆ on a station.')">Saved</button></div><div id="rd-list" class="rdl"></div>`;
+ rdFavs().length?rdShow(rdFavs()):rdFind("","lofi")}
+/* ---- Radio Browser ---- */
+const LS_FAV="jee_pro_radio_favs",rdFavs=()=>lsGet(LS_FAV)||[];let rdL=[],rdSeq=0;
+async function rdApi(path){for(const h of ["all","de1","de2","fi1"])try{const r=await fetch(`https://${h}.api.radio-browser.info/json/${path}`,{signal:AbortSignal.timeout(7000)});if(r.ok)return await r.json()}catch{}throw 0}
+async function rdFind(name,tag=""){const n=++rdSeq,o=$("rd-list");o.textContent="Searching…";try{const j=await rdApi("stations/search?"+new URLSearchParams({name,tag,limit:25,hidebroken:true,is_https:true,order:"clickcount",reverse:true}));if(n!==rdSeq)return;
+ rdShow(j.filter(s=>s.url_resolved?.startsWith("https:")&&!s.hls).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,info:[s.country,s.codec,s.bitrate?s.bitrate+" kbps":""].filter(Boolean).join(", ")})),"No stations found. Try another word.")}catch{if(n===rdSeq)o.textContent="Could not reach Radio Browser. Check your connection and search again."}}
+function rdShow(l,empty){rdL=l;const f=new Set(rdFavs().map(s=>s.id)),o=$("rd-list");o.innerHTML=l.map((s,i)=>`<div class="trk"><div style="min-width:0"><b>${esc(s.name)}</b><div class="sm mu">${esc(s.info)}</div></div><div style="display:flex;gap:6px"><button class="btn s" onclick="rdFav(${i},this)" aria-label="Save station">${f.has(s.id)?"★":"☆"}</button><button class="btn p s" onclick="rdPlay(${i})">Play</button></div></div>`).join("")||`<p class="mu">${esc(empty)}</p>`}
+function rdPlay(i){const s=rdL[i],a=$("rd-audio");a.src=s.url;set$("rd-now",s.name);a.play().catch(()=>{});rdApi("url/"+encodeURIComponent(s.id)).catch(()=>{})}
+function rdFav(i,b){const s=rdL[i];let f=rdFavs();const has=f.some(x=>x.id===s.id);f=has?f.filter(x=>x.id!==s.id):[...f,s];lsSet(LS_FAV,f);b.textContent=has?"☆":"★";autoBackup()}
+/* ---- sign-in gate ---- */
+const LS_SES="jee_pro_session",LS_OWN="jee_pro_owner",TOK="jee_pro_tok";
+const cid=()=>GOOGLE_CLIENT_ID||(lsGet(LS_CLOUD)||{}).cid||"";
+const sesGet=()=>{try{return JSON.parse(localStorage.getItem(LS_SES)||sessionStorage.getItem(LS_SES))}catch{return null}};
+const mask=m=>String(m).replace(/^(.{2})[^@]*/,"$1•••");
+const gMsg=t=>set$("g-err",t);
+async function whoAmI(){const t=await getToken(true),u=await(await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+t}})).json();if(!u.sub)throw new Error("Google did not confirm your account. Try again.");
+ const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(u.sub)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+ if(lsGet(LS_OWN)&&lsGet(LS_OWN)!==h){ctoken="";cexp=0;throw new Error("This browser holds another account's data. Sign in with that account.")}
+ try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp]))}catch{}return{h,email:u.email||""}}
+async function signIn(){const id=cid()||($("g-cid")?.value||"").trim();if(!/\.apps\.googleusercontent\.com$/.test(id))return gMsg("Enter your Google client ID first.");
+ cloud.cid=id;cloud.email="";gMsg("Waiting for Google…");try{const s=await whoAmI();lsSet(LS_OWN,s.h);($("g-rem").checked?localStorage:sessionStorage).setItem(LS_SES,JSON.stringify(s));lsSet(LS_CLOUD,{auto:true,...(lsGet(LS_CLOUD)||{}),cid:id,email:s.email});await unlock();cloudSync()}catch(e){gMsg(e.message)}}
+async function unlock(){try{[ctoken,cexp]=JSON.parse(sessionStorage.getItem(TOK))||["",0]}catch{}$("gate").classList.add("hidden");$("portal").classList.remove("hidden");await init()}
+function boot(){applyTheme();const s=sesGet();if(s&&s.h===lsGet(LS_OWN))return unlock();
+ $("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Google sign-in works only from a web address, such as your GitHub Pages link.");
+ if(!cid())$("g-setup").classList.remove("hidden");gsiLoad().catch(e=>gMsg(e.message))}
+async function signOut(){if(!confirm("Sign out? The app locks until you sign in again. Your data stays saved."))return;flush();if(ctoken)await cloudSync();localStorage.removeItem(LS_SES);sessionStorage.removeItem(LS_SES);sessionStorage.removeItem(TOK);location.reload()}
+function cloudBoot(){if(!cloud.email)return;cloud.cid=cid();if(ctoken&&Date.now()<cexp){if(cloud.auto)cloudSync()}else{cloud.need=true;if(view==="home")rHome();cUi()}}
+async function cloudReconnect(){cloud.err="";try{ctoken="";await whoAmI();cloud.need=false;await cloudSync()}catch(e){cloud.err=e.message}cUi();if(view==="home")rHome()}
+function cUi(){if($("cl-card")&&(view==="data"||view==="settings"))$("cl-card").outerHTML=cloudCard()}
+function cloudCard(){const st=cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(mask(cloud.email))}</b>. ${st}</p><label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="${cloud.need?"cloudReconnect()":"cloudSync()"}">${cloud.need?"Reconnect":"Sync now"}</button><button class="btn" onclick="signOut()">Sign out</button><button class="btn d" onclick="cloudDel()">Delete cloud backup</button></div></div>`}
+boot();
 </script>
 </body>
 </html>
