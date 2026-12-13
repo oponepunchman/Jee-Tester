@@ -150,7 +150,7 @@ const SEED_QUESTIONS = [
   {id:"SOL-Q69",origNum:"Q69",subject:"Chemistry",chapter:"Solutions",topic:"Association & Dimerisation",year:2019,shift:"12th January Evening Slot",type:"mcq",difficulty:"Hard",text:"Molecules of benzoic acid (C<sub>6</sub>H<sub>5</sub>COOH) dimerise in benzene. '<i>w</i>' g of the acid dissolved in 30 g of benzene shows a depression in freezing point equal to 2 K. If the percentage association of the acid to form dimer in the solution is 80, then <i>w</i> is &ndash; (Given K<sub>f</sub> = 5 K kg mol<sup>&minus;1</sup>, Molar mass of benzoic acid = 122 g mol<sup>&minus;1</sup>)",options:["1.5 g","1.8 g","1.0 g","2.4 g"],answer:"D",solution:{formula:"i = 1 &minus; &alpha;/2; &Delta;T<sub>f</sub> = i K<sub>f</sub> m",steps:["i = 1 &minus; 0.80/2 = 0.60.","2 = 0.60 &times; 5 &times; [(w/122)/0.030] &rArr; w = 2.44 g &approx; 2.4 g."],whyOthersWrong:"Ignoring i = 0.60 gives 1.46 g (Option A trap).",videoUrl:null}}
 ];
 /* ===== App (storage keys & schema unchanged from original so existing imported data is kept) ===== */
-const DB_NAME="JEEMainCBT_DB",DB_VER=1;
+let DB_NAME="JEEMainCBT_DB",NS="";const DB_VER=1;
 const LS_BANK="jee_cbt_bank_v1",LS_HIST="jee_cbt_history_v1",LS_ACTIVE="jee_cbt_active_v1",LS_BAK="jee_pro_prebackup_v2",LS_QS="jee_pro_qstats_v2",LS_TH="jee_pro_theme",LS_TRASH="jee_pro_trash_v2",LS_DEL="jee_pro_deleted_ids_v2",LS_FIG="jee_pro_figs_v2",LS_NOTE="jee_pro_notes_v2",LS_DAY="jee_pro_days_v2",LS_GOAL="jee_pro_goal_v2",LS_BKT="jee_pro_lastbackup_v2",BKH="jee_pro_bkhandle";
 let sessions=[],lastIdx="",figs={},notes={},dayLog={},goal=20,bk={h:null,last:0,need:false},installEv=null,_ix=null,_ixB=null,_ixN=-1,_sx=new Map(),_st=0,_qt=0,_bs=0,lastSave=0,ready=false,trash=[],delIds=[],db=null,mem={},bank=[],hist=[],act=null,qst={},tmr=null,last=null,view="home";
 const P={mode:"full",subj:"",chap:"",custom:new Set(),topics:new Set(),filt:"all",timer:"up",shuffle:false,kind:"practice",mcq:"4,-1",num:"4,-1",tol:"0.01",dur:"auto"};
@@ -159,12 +159,12 @@ const $=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x));
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const strip=h=>{const d=document.createElement("div");d.innerHTML=h;return d.textContent||""};
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));return[s/3600|0,(s%3600)/60|0,s%60].map(n=>String(n).padStart(2,"0")).join(":")};
-const lsGet=k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):(mem[k]??null)}catch{return mem[k]??null}};
-const lsSet=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const lsGet=k=>{try{const v=localStorage.getItem(NS+k);return v?JSON.parse(v):(mem[k]??null)}catch{return mem[k]??null}};
+const lsSet=(k,v)=>{mem[k]=v;try{localStorage.setItem(NS+k,JSON.stringify(v))}catch{}};
 function openIDB(){return new Promise(r=>{if(!window.indexedDB)return r(null);let d=false;const t=setTimeout(()=>{if(!d){d=true;r(null)}},600);try{const q=indexedDB.open(DB_NAME,DB_VER);q.onupgradeneeded=e=>{if(!e.target.result.objectStoreNames.contains("kv"))e.target.result.createObjectStore("kv")};q.onsuccess=()=>{if(!d){d=true;clearTimeout(t);r(q.result)}};q.onerror=()=>{if(!d){d=true;clearTimeout(t);r(null)}}}catch{if(!d){d=true;clearTimeout(t);r(null)}}})}
 const idbGet=k=>!db?Promise.resolve(null):new Promise(r=>{try{const q=db.transaction("kv","readonly").objectStore("kv").get(k);q.onsuccess=()=>r(q.result??null);q.onerror=()=>r(null)}catch{r(null)}});
 function idbSet(k,v){lsSet(k,v);if(db)try{db.transaction("kv","readwrite").objectStore("kv").put(v,k)}catch{}}
-function idbDel(k){delete mem[k];try{localStorage.removeItem(k)}catch{}if(db)try{db.transaction("kv","readwrite").objectStore("kv").delete(k)}catch{}}
+function idbDel(k){delete mem[k];try{localStorage.removeItem(NS+k)}catch{}if(db)try{db.transaction("kv","readwrite").objectStore("kv").delete(k)}catch{}}
 const saveBank=()=>{if(bank.length)idbSet(LS_BANK,bank)};   // never overwrite stored bank with an empty one
 const wr=o=>o&&typeof o==="object"&&!Array.isArray(o)&&"ts" in o&&"d" in o;
 function putMeta(k,v,big){const w={ts:Date.now(),d:v};if(big){mem[k]=w;if(db)try{db.transaction("kv","readwrite").objectStore("kv").put(w,k)}catch{}else lsSet(k,w)}else idbSet(k,w)}   // big = images: IndexedDB only   // stamped so the newest of localStorage / IndexedDB always wins
@@ -470,7 +470,7 @@ function aiCard(){const c=aiCfg();return`<div class="card"><h2>AI Coach (Groq)</
   <div class="fl"><input id="g-key" type="password" placeholder="Groq API key (gsk_…)" value="${esc(c.key)}" autocomplete="off"><input id="g-model" list="g-models" value="${esc(c.model||DEF_MODEL)}"><input id="g-lim" type="number" min="1000" step="500" title="Token limit per request (prompt + reply)" placeholder="Token limit" value="${c.limit||8000}"><datalist id="g-models"></datalist></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="saveAI();toast('Saved')">Save</button><button class="btn" onclick="loadModels()">Load available models</button><button class="btn" onclick="testAI()">Test connection</button><button class="btn d" onclick="clearAI()">Remove key</button></div><div class="sm mu" style="margin-top:8px">Used in the last minute: <b>${usedNow()}</b> of ${c.limit||8000} tokens. The app waits automatically (and retries after a rate-limit reply) so you never go over.</div><div id="g-msg" class="sm" style="margin-top:6px"></div></div>`}
 const saveAI=()=>lsSet(LS_AI,{key:$("g-key").value.trim(),model:$("g-model").value.trim()||DEF_MODEL,limit:Number($("g-lim").value)||8000});
-function clearAI(){if(!confirm("Remove the saved Groq key from this browser?"))return;delete mem[LS_AI];try{localStorage.removeItem(LS_AI)}catch{}rData()}
+function clearAI(){if(!confirm("Remove the saved Groq key from this browser?"))return;delete mem[LS_AI];try{localStorage.removeItem(NS+LS_AI)}catch{}rData()}
 const gm=(t,ok)=>{$("g-msg").innerHTML=`<span style="color:var(--${ok?"ok":"er"})">${esc(t)}</span>`};
 async function loadModels(){saveAI();gm("Loading…",1);try{const j=await groq("/models"),ids=(j.data||[]).map(m=>m.id).filter(i=>!/whisper|guard|tts|orpheus|playai|safeguard/i.test(i)).sort();$("g-models").innerHTML=ids.map(i=>`<option value="${esc(i)}">`).join("");gm(`${ids.length} models available. Click the model box to choose one, then Save.`,1)}catch(e){gm(aiErr(e))}}
 async function testAI(){saveAI();gm("Testing…",1);try{aiCancel=0;await chat([{role:"user",content:"Reply with the single word OK."}],400,(w,l)=>gm(l+" "+w+"s…",1));gm("Connected. Groq answered with model "+aiCfg().model+".",1)}catch(e){gm(aiErr(e))}}
@@ -538,7 +538,7 @@ function exportAISol(){const rows=savedAll().map(v=>({v,q:ix().byId.get(v.qid)})
   const t=rows.map(({q,v})=>`## ${q.origNum} | ${q.subject} > ${q.chapter} > ${tp(q)}\n\n${h2t(q.text)}${q.text2?"\n"+h2t(q.text2):""}\n${q.options?"\n"+q.options.map((o,i)=>`(${"ABCD"[i]}) ${h2t(o)}`).join("\n")+"\n":""}\nOfficial answer: ${fmtAns(q)}\nAnswer it was written for: ${ansText(v.resp)}\nModel: ${v.model} | saved ${new Date(v.ts).toLocaleString()}\n\n${v.text}\n\n---\n`).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["# Saved AI solutions\n\n"+t],{type:"text/markdown"}));a.download="jee_ai_solutions.md";a.click()}
 const saveGem=()=>lsSet(LS_GM,{key:$("m-key").value.trim(),model:$("m-main").value.trim()||"gemini-4-hydrogen",backup:$("m-bak").value.trim()});
-function clearGem(){if(!confirm("Remove the saved Gemini key from this browser?"))return;delete mem[LS_GM];try{localStorage.removeItem(LS_GM)}catch{}rData()}
+function clearGem(){if(!confirm("Remove the saved Gemini key from this browser?"))return;delete mem[LS_GM];try{localStorage.removeItem(NS+LS_GM)}catch{}rData()}
 async function testGem(){saveGem();const c=gmCfg(),o=$("m-msg");if(!c.key){o.innerHTML=`<span style="color:var(--er)">Add your API key first.</span>`;return}o.textContent="Testing…";const out=[];
   for(const m of [...new Set([c.model,c.backup].filter(Boolean))]){try{await gemCall(m,[{text:"Reply with the single word OK."}],c.key);out.push(`<div style="color:var(--ok)">✓ ${esc(m)} works</div>`)}catch(e){out.push(`<div style="color:var(--er)">✗ ${esc(m)}: ${esc(e.message)}</div>`)}o.innerHTML=out.join("")}}
 
@@ -928,7 +928,7 @@ const gUser=()=>auth?.currentUser?.providerData.find(p=>p.providerId==="google.c
 const FBERR={"auth/invalid-credential":"Wrong email or password.","auth/email-already-in-use":"This email already has an account. Sign in instead.","auth/weak-password":"Use a password with at least 6 characters.","auth/invalid-email":"Enter a valid email address.","auth/missing-password":"Enter your password.","auth/popup-blocked":"Allow pop-ups for this site, then try again.","auth/popup-closed-by-user":"The Google window was closed.","auth/unauthorized-domain":"Add this website under Authentication, Settings, Authorized domains in Firebase.","auth/operation-not-allowed":"This sign-in method is not enabled in Firebase.","auth/network-request-failed":"No connection. Check your internet.","auth/too-many-requests":"Too many attempts. Wait a few minutes.","auth/user-mismatch":"Choose the Google account linked to this login.","auth/credential-already-in-use":"That Google account already has its own login here. Sign out and use Continue with Google."};
 const fbErr=e=>FBERR[e.code]||e.message;
 function gProvider(){const p=new FA.GoogleAuthProvider();p.addScope("https://www.googleapis.com/auth/drive.appdata");const g=gUser();p.setCustomParameters(g?{login_hint:g.email}:{prompt:"select_account"});return p}
-function keepToken(res){ctoken=FA.GoogleAuthProvider.credentialFromResult(res)?.accessToken||"";cexp=Date.now()+3500000;try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp]))}catch{}}
+function keepToken(res){ctoken=FA.GoogleAuthProvider.credentialFromResult(res)?.accessToken||"";cexp=Date.now()+3500000;try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp,res.user.uid]))}catch{}}
 function getToken(){return ctoken&&Date.now()<cexp-60000?Promise.resolve(ctoken):Promise.reject(new Error("Press Reconnect"))}
 function gMode(n){newAcc=n;$("g-name").classList.toggle("hidden",!n);$("g-go").textContent=n?"Create account":"Sign in";$("g-pass").autocomplete=n?"new-password":"current-password";$("g-in").classList.toggle("on",!n);$("g-up").classList.toggle("on",n);$("g-forgot").classList.toggle("hidden",n);gMsg("")}
 async function gEmail(){if(!auth)return;const m=$("g-mail").value.trim(),p=$("g-pass").value,n=$("g-name").value.trim();if(newAcc&&!n)return gMsg("Enter your name.");gMsg("Please wait…");
@@ -937,8 +937,10 @@ async function gGoogle(){if(!auth)return;try{keepToken(await FA.signInWithPopup(
 async function gForgot(){const m=$("g-mail").value.trim();if(!m)return gMsg("Type your email first.");try{await FA.sendPasswordResetEmail(auth,m);gMsg("If that email has an account, a reset link is on its way. Check spam too.")}catch(e){gMsg(fbErr(e))}}
 const gRemember=()=>{const on=$("g-rem").checked;lsSet(LS_REM,on);return FA&&FA.setPersistence(auth,on?FA.browserLocalPersistence:FA.browserSessionPersistence)};
 async function enter(){const u=auth.currentUser,h=await sha(u.uid),g=gUser(),own=lsGet(LS_OWN);
- if(own&&own!==h&&!(g&&own===await sha(g.uid))){await FA.signOut(auth);ctoken="";throw new Error("This browser holds another account's data. Sign in with that account.")}
- lsSet(LS_OWN,h);try{[ctoken,cexp]=JSON.parse(sessionStorage.getItem(TOK))||["",0]}catch{}
+ const main=!own||own===h||!!(g&&own===await sha(g.uid));   // the first account keeps the data already saved here
+ if(main)lsSet(LS_OWN,h);else{const id=h.slice(0,16);NS="u_"+id+"_";DB_NAME="JEEMainCBT_DB_"+id}
+ try{const t=JSON.parse(sessionStorage.getItem(TOK));if(t&&t[2]===u.uid)[ctoken,cexp]=t;else{ctoken="";cexp=0}}catch{}
+ FA.onAuthStateChanged(auth,x=>{if(x?.uid!==u.uid)location.reload()});
  $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();cloud.cid="firebase";cloud.email=g?.email||"";cloud.need=false;cSave()}
 async function boot(){applyTheme();$("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Sign-in works only from your website address.");
  gMsg("Loading…");try{const[app,a]=await Promise.all([import(FB_URL+"app.js"),import(FB_URL+"auth.js")]);FA=a;auth=a.getAuth(app.initializeApp(FB_CFG));$("g-rem").checked=lsGet(LS_REM)!==false;await auth.authStateReady();await gRemember();gMsg("");if(auth.currentUser)await enter()}catch(e){gMsg(auth?fbErr(e):"Could not load sign-in. Check your internet or ad blocker, then reload.")}}
