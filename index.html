@@ -779,7 +779,6 @@ async function gfetch(url,opt={}){let t;try{t=await getToken(false)}catch(e){thr
   const go=x=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:"Bearer "+x}});let r=await go(t);if(r.status===401){ctoken="";try{t=await getToken(false)}catch(e){throw Object.assign(e,{auth:1})}r=await go(t)}
   if(!r.ok){let m="";try{m=(await r.json()).error.message}catch{}throw Object.assign(new Error(r.status===403?(m||"Google refused the request")+" (is the Drive API enabled for your project?)":m||"Google Drive error "+r.status),{status:r.status})}return r}
 async function cFind(){const q=encodeURIComponent(`name='${CLOUD_FILE}' and trashed=false`),j=await(await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime,version,size)&pageSize=10`)).json();return(j.files||[])[0]||null}
-const cPull=async f=>(await gfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
 async function cPush(f,extra){const pl=backupPayload();if(extra&&extra.length){const have=new Set(pl.bank.map(q=>q.id));pl.bank=pl.bank.concat(extra.filter(q=>!have.has(q.id)))}const body=JSON.stringify(pl);   // questions you deleted on this device stay in the cloud copy for your other devices
   
   if(f)return(await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,version,modifiedTime`,{method:"PATCH",headers:{"Content-Type":"application/json"},body})).json();
@@ -902,7 +901,7 @@ const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new T
 const gUser=()=>auth?.currentUser?.providerData.find(p=>p.providerId==="google.com");
 const FBERR={"auth/invalid-credential":"Wrong email or password.","auth/email-already-in-use":"This email already has an account. Sign in instead.","auth/weak-password":"Use a password with at least 6 characters.","auth/invalid-email":"Enter a valid email address.","auth/missing-password":"Enter your password.","auth/popup-blocked":"Allow pop-ups for this site, then try again.","auth/popup-closed-by-user":"The Google window was closed.","auth/unauthorized-domain":"Add this website under Authentication, Settings, Authorized domains in Firebase.","auth/operation-not-allowed":"This sign-in method is not enabled in Firebase.","auth/network-request-failed":"No connection. Check your internet.","auth/too-many-requests":"Too many attempts. Wait a few minutes.","auth/user-mismatch":"Choose the Google account linked to this login.","auth/credential-already-in-use":"That Google account already has its own login here. Sign out and use Continue with Google."};
 const fbErr=e=>FBERR[e.code]||e.message;
-function gProvider(){const p=new FA.GoogleAuthProvider();p.addScope("https://www.googleapis.com/auth/drive.appdata");const g=gUser();p.setCustomParameters(g?{login_hint:g.email}:{prompt:"select_account"});return p}
+function gProvider(){const p=new FA.GoogleAuthProvider();const g=gUser();p.setCustomParameters(g?{login_hint:g.email}:{prompt:"select_account"});return p}
 function keepToken(res){ctoken=FA.GoogleAuthProvider.credentialFromResult(res)?.accessToken||"";cexp=Date.now()+3500000;try{sessionStorage.setItem(TOK,JSON.stringify([ctoken,cexp,res.user.uid]))}catch{}}
 function getToken(){return ctoken&&Date.now()<cexp-60000?Promise.resolve(ctoken):Promise.reject(new Error("Press Reconnect"))}
 function gMode(n){newAcc=n;$("g-name").classList.toggle("hidden",!n);$("g-go").textContent=n?"Create account":"Sign in";$("g-pass").autocomplete=n?"new-password":"current-password";$("g-in").classList.toggle("on",!n);$("g-up").classList.toggle("on",n);$("g-forgot").classList.toggle("hidden",n);gMsg("")}
@@ -916,7 +915,7 @@ async function enter(){const u=auth.currentUser,h=await sha(u.uid),g=gUser(),own
  if(main)lsSet(LS_OWN,h);else{const id=h.slice(0,16);NS="u_"+id+"_";DB_NAME="JEEMainCBT_DB_"+id}
  try{const t=JSON.parse(sessionStorage.getItem(TOK));if(t&&t[2]===u.uid)[ctoken,cexp]=t;else{ctoken="";cexp=0}}catch{}
  FA.onAuthStateChanged(auth,x=>{if(x?.uid!==u.uid)location.reload()});
- $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();cloud.cid="firebase";cloud.email=g?.email||"";cloud.need=false;cSave()}
+ $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();cloud.cid="firebase";cloud.email=u.email||u.uid;cloud.err="";cloud.need=false;cSave()}
 async function boot(){applyTheme();$("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Sign-in works only from your website address.");
  gMsg("Loading…");try{const[app,a]=await Promise.all([import(FB_URL+"app.js"),import(FB_URL+"auth.js")]);FA=a;auth=a.getAuth(app.initializeApp(FB_CFG));$("g-rem").checked=lsGet(LS_REM)!==false;await auth.authStateReady();await gRemember();gMsg("");if(auth.currentUser)await enter()}catch(e){gMsg(auth?fbErr(e):"Could not load sign-in. Check your internet or ad blocker, then reload.")}}
 async function signOut(){if(!confirm("Sign out? Your data stays saved on this device."))return;flush();if(ctoken)await cloudSync();await FA.signOut(auth);sessionStorage.removeItem(TOK);location.reload()}
@@ -925,6 +924,23 @@ function cloudBoot(){if(!cloud.email)return;if(ctoken&&Date.now()<cexp){if(cloud
 function cUi(){if($("cl-card")&&(view==="data"||view==="settings"))$("cl-card").outerHTML=cloudCard()}
 function cloudCard(){const u=auth?.currentUser,on=!!cloud.email,st=!on?"Google Drive is not connected, so your data is saved only on this device.":cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";
  return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(u?.displayName||mask(u?.email||""))}</b></p><p class="mu">${st}${!on&&cloud.err?" "+esc(cloud.err):""}</p>${on?`<label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label>`:""}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="${!on||cloud.need?"cloudReconnect()":"cloudSync()"}">${!on?"Connect Google Drive":cloud.need?"Reconnect":"Sync now"}</button><button class="btn" onclick="signOut()">Sign out</button>${on?`<button class="btn d" onclick="cloudDel()">Delete cloud backup</button>`:""}</div></div>`}
+/* ---- cloud backup in Firestore: uses the Firebase login, so there is nothing to reconnect ---- */
+let FS=null,fdb=null;const PART=250000;
+async function fsReady(){if(fdb)return;FS=await import(FB_URL+"firestore-lite.js");fdb=FS.getFirestore(auth.app)}
+const fsDoc=id=>FS.doc(fdb,"users",auth.currentUser.uid,"backup",id);
+const fsErr=e=>new Error(e.code==="permission-denied"?"Cloud backup is blocked. Publish the Firestore rules.":e.code==="not-found"?"Create the Firestore database in Firebase.":"Cloud backup failed. "+e.message);
+async function cFind(){try{await fsReady();const d=await FS.getDoc(fsDoc("meta"));return d.exists()?{version:d.data().ver,n:d.data().n}:null}catch(e){throw fsErr(e)}}
+async function cPull(f){try{const a=await Promise.all(Array.from({length:f.n},(_,i)=>FS.getDoc(fsDoc(f.version+"_"+i))));return JSON.parse(a.map(d=>d.data().t).join(""))}catch(e){throw fsErr(e)}}
+const fsDrop=f=>Promise.all(Array.from({length:f.n},(_,i)=>FS.deleteDoc(fsDoc(f.version+"_"+i))));
+async function cPush(f,extra){const pl=backupPayload();if(extra?.length){const have=new Set(pl.bank.map(q=>q.id));pl.bank=pl.bank.concat(extra.filter(q=>!have.has(q.id)))}
+ const body=JSON.stringify(pl),ver=Date.now()+"-"+Math.random().toString(36).slice(2,7),n=Math.ceil(body.length/PART);
+ try{await fsReady();for(let i=0;i<n;i++)await FS.setDoc(fsDoc(ver+"_"+i),{t:body.slice(i*PART,(i+1)*PART)});await FS.setDoc(fsDoc("meta"),{ver,n,at:Date.now()});if(f)fsDrop(f).catch(()=>{});return{version:ver}}catch(e){throw fsErr(e)}}
+async function cloudDel(){if(!confirm("Delete your cloud backup? Data on this device stays."))return;try{const f=await cFind();if(f){await FS.deleteDoc(fsDoc("meta"));await fsDrop(f)}cloud.auto=false;cloud.ver="";cSave();toast("Cloud backup deleted")}catch(e){cloud.err=e.message}cUi()}
+function cloudBoot(){if(cloud.email&&cloud.auto)cloudSync()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cloud.email&&cloud.auto&&Date.now()-cloud.last>3e5)cloudSync(true)});
+async function signOut(){if(!confirm("Sign out? Your data stays saved."))return;flush();if(cloud.auto)await cloudSync();await FA.signOut(auth);location.reload()}
+function cloudCard(){const u=auth?.currentUser,st=cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";
+ return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(u?.displayName||mask(u?.email||""))}</b></p><p class="mu">${st}</p><label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="cloudSync()">Sync now</button><button class="btn" onclick="signOut()">Sign out</button><button class="btn d" onclick="cloudDel()">Delete cloud backup</button></div></div>`}
 boot();
 </script>
 </body>
