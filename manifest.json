@@ -1,0 +1,14 @@
+{
+  "name": "JEE Main Practice Platform",
+  "short_name": "JEE Practice",
+  "description": "Chapter-wise JEE Main question practice, mocks and analysis.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
