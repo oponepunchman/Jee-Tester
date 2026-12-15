@@ -1170,6 +1170,214 @@
         width: min(420px, 100%);
       }
     </style>
+    <style id="fc-anim">
+      .cimg {
+        display: block;
+        max-width: 100%;
+        max-height: 340px;
+        margin: 6px auto;
+        border-radius: 10px;
+        cursor: zoom-in;
+      }
+      .cimgrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .cimgs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 4px 0 8px;
+      }
+      .cth {
+        position: relative;
+      }
+      .cth img {
+        display: block;
+        height: 70px;
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+      }
+      .cth button {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        padding: 0 7px;
+        border-radius: 50%;
+      }
+
+      /* flashcard animations */
+      .fcscene {
+        perspective: 1200px;
+        margin: 10px 0;
+      }
+      .fcflip {
+        display: grid;
+        transform-style: preserve-3d;
+        transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .fcflip.flip {
+        transform: rotateY(180deg);
+      }
+      .fcside {
+        grid-area: 1 / 1;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 170px;
+        padding: 14px;
+        border: 1px solid var(--bd);
+        border-radius: 16px;
+        background: var(--sf2);
+        box-shadow: var(--sh);
+      }
+      .fcback {
+        transform: rotateY(180deg);
+      }
+      .fcscene.in {
+        animation: fcIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .fcscene.outL {
+        animation: fcOutL 0.22s ease-in forwards;
+      }
+      .fcscene.outR {
+        animation: fcOutR 0.22s ease-in forwards;
+      }
+      @keyframes fcIn {
+        from {
+          opacity: 0;
+          transform: translateX(40px) scale(0.96);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes fcOutL {
+        to {
+          opacity: 0;
+          transform: translateX(-60px) rotate(-4deg);
+        }
+      }
+      @keyframes fcOutR {
+        to {
+          opacity: 0;
+          transform: translateX(60px) rotate(4deg);
+        }
+      }
+      .fcrate .btn {
+        animation: fcPop 0.25s both;
+      }
+      .fcrate .btn:nth-child(2) {
+        animation-delay: 0.04s;
+      }
+      .fcrate .btn:nth-child(3) {
+        animation-delay: 0.08s;
+      }
+      .fcrate .btn:nth-child(4) {
+        animation-delay: 0.12s;
+      }
+      .fcrate .g1 {
+        border-color: #ef4444;
+      }
+      .fcrate .g2 {
+        border-color: #f59e0b;
+      }
+      .fcrate .g4 {
+        border-color: #3b82f6;
+      }
+      @keyframes fcPop {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .fcmeta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .fcact {
+        display: flex;
+        gap: 6px;
+      }
+      .fcprog {
+        height: 8px;
+        margin: 12px 0 4px;
+        overflow: hidden;
+        border: 1px solid var(--bd);
+        border-radius: 9px;
+        background: var(--sf2);
+      }
+      .fcprog > div {
+        height: 100%;
+        background: linear-gradient(90deg, var(--pr), var(--pu));
+        transition: width 0.4s;
+      }
+      .fcdone {
+        padding: 20px 0;
+        text-align: center;
+        animation: fcIn 0.4s both;
+      }
+      .fcemoji {
+        font-size: 54px;
+        animation: fcBounce 1.2s ease-in-out infinite;
+      }
+      @keyframes fcBounce {
+        50% {
+          transform: translateY(-8px) scale(1.08);
+        }
+      }
+      .fcbar {
+        transform-box: fill-box;
+        transform-origin: bottom;
+        animation: fcGrow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      @keyframes fcGrow {
+        from {
+          transform: scaleY(0);
+        }
+      }
+      i.cf {
+        position: fixed;
+        top: -14px;
+        z-index: 120;
+        width: 9px;
+        height: 14px;
+        border-radius: 2px;
+        pointer-events: none;
+        animation: cfFall linear forwards;
+      }
+      @keyframes cfFall {
+        to {
+          transform: translate(var(--dx), 105vh) rotate(720deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fcflip {
+          transition: none;
+        }
+        .fcscene.in,
+        .fcscene.outL,
+        .fcscene.outR,
+        .fcrate .btn,
+        .fcdone,
+        .fcemoji,
+        .fcbar {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="gate" class="hidden">
@@ -6205,7 +6413,15 @@ If you believe the official answer is wrong, add a final section "Note on the an
       function cleanHtml(h) {
         const t = document.createElement("template");
         t.innerHTML = String(h || "").replace(/\[sound:[^\]]*\]/g, "");
-        t.content.querySelectorAll("img").forEach((e) => e.replaceWith("[image]"));
+        t.content.querySelectorAll("img").forEach((e) => {
+          const u = e.getAttribute("src") || "";
+          if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/i.test(u)) {
+            [...e.attributes].forEach((a) => {
+              if (a.name !== "src" && a.name !== "alt") e.removeAttribute(a.name);
+            });
+            e.setAttribute("class", "cimg");
+          } else e.replaceWith("[image]");
+        });
         t.content
           .querySelectorAll("script,style,iframe,object,embed,link,meta,form,audio,video,source,base,svg")
           .forEach((e) => e.remove());
@@ -6353,15 +6569,6 @@ If you believe the official answer is wrong, add a final section "Note on the an
         return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
       }
 
-      function cdQueue() {
-        const now = Date.now();
-        const l = live().filter((c) => inDeck(c, cdk.deck)); // a parent deck studies all of its children
-        const due = l.filter((c) => c.rp && c.due <= now).sort((a, b) => a.due - b.due);
-        const used = live().filter((c) => c.ns === dk()).length;
-        const nw = l.filter((c) => !c.rp).slice(0, Math.max(0, cc().newDay - used));
-        return { due, nw, q: [...due, ...nw] };
-      }
-
       function deckCard() {
         const t = deckTree();
         if (!t.length) return "";
@@ -6416,30 +6623,6 @@ If you believe the official answer is wrong, add a final section "Note on the an
         rCards();
       }
 
-      function cdShow() {
-        cdk.show = true;
-        rCards();
-      }
-      function cdRate(g) {
-        const c = cdQueue().q[0];
-        if (!c || !cdk.show) return;
-        cdk.undo = { id: c.id, p: { ...c } };
-        const { lbl, ...u } = nx(c, g);
-        Object.assign(c, u, { t: Date.now(), ns: c.ns || dk() });
-        cdk.show = false;
-        cardsSave();
-        rCards();
-      }
-      function cdAddCard() {
-        const f = $("cf-f").value.trim(),
-          b = $("cf-b").value.trim(),
-          d = $("cf-d").value.trim() || "Default";
-        if (!f || !b) return toast("Write both sides");
-        addCards([[d, esc(f).replace(/\n/g, "<br>"), esc(b).replace(/\n/g, "<br>"), ""]]);
-        cdk.deck = d;
-        rCards();
-        toast("Card added");
-      }
       function cdDelDeck() {
         if (cdk.deck === "All") return;
         const hit = live().filter((c) => inDeck(c, cdk.deck)); // deleting a parent also deletes its sub-decks
@@ -6453,15 +6636,6 @@ If you believe the official answer is wrong, add a final section "Note on the an
         rCards();
       }
 
-      function cdUndo() {
-        const u = cdk.undo;
-        if (!u) return;
-        cards[u.id] = { ...u.p, t: Date.now() };
-        cdk.undo = null;
-        cdk.show = false;
-        cardsSave();
-        rCards();
-      }
       function cdDelOne(id) {
         cards[id] = { id, del: 1, t: Date.now() };
         cardsSave();
@@ -6587,6 +6761,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
             );
           else out.push([deck, f[0], f[1] || "", t]);
         });
+        await apkgImages(z, out);
         return out;
       }
       async function cdImport(inp) {
@@ -6605,32 +6780,394 @@ If you believe the official answer is wrong, add a final section "Note on the an
         }
         inp.value = "";
       }
+      /* ---- Flashcard extras: study log, animations, flag, edit, study ahead ---- */
+      const LS_CDS = "jee_pro_cardstats_v1";
+      const cdLog = () => lsGet(LS_CDS) || {};
+      const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function cdTally(g, d) {
+        const l = cdLog(),
+          k = dk(),
+          x = l[k] || (l[k] = { n: 0, ok: 0 });
+        x.n = Math.max(0, x.n + d);
+        if (g > 1) x.ok = Math.max(0, x.ok + d);
+        lsSet(LS_CDS, l);
+      }
+
+      const rateHtml = (c) =>
+        cdk.show
+          ? [1, 2, 3, 4]
+              .map(
+                (g) =>
+                  `<button class="btn g${g} ${g === 3 ? "p" : ""}" onclick="cdRate(${g})">${["Again", "Hard", "Good", "Easy"][g - 1]}<br><small>${nx(c, g).lbl}</small></button>`,
+              )
+              .join("")
+          : `<button class="btn p" onclick="cdShow()">Show answer (space)</button>`;
+
+      function cdQueue() {
+        const now = Date.now();
+        const l = live().filter((c) => inDeck(c, cdk.deck) && (!cdk.flagOnly || c.flag));
+        const due = l.filter((c) => c.rp && c.due <= now).sort((a, b) => a.due - b.due);
+        const used = live().filter((c) => c.ns === dk()).length;
+        const nw = l.filter((c) => !c.rp).slice(0, Math.max(0, cc().newDay - used));
+        let q = [...due, ...nw];
+        if (!q.length && cdk.ahead > 0)
+          q = l
+            .filter((c) => c.rp && c.due > now)
+            .sort((a, b) => a.due - b.due)
+            .slice(0, cdk.ahead); // "study ahead"
+        return { due, nw, q };
+      }
+
+      function cdShow() {
+        cdk.show = true;
+        const f = $("fc-flip"),
+          r = $("fc-rate"),
+          c = cdQueue().q[0];
+        if (f && r && c) {
+          // flip the card in place so the 3D animation plays
+          f.classList.add("flip");
+          r.innerHTML = rateHtml(c);
+        } else rCards();
+      }
+
+      function cdRate(g) {
+        const c = cdQueue().q[0];
+        if (!c || !cdk.show || cdk.busy) return;
+        const apply = () => {
+          cdk.undo = { id: c.id, p: { ...c }, g };
+          const ahead = c.due > Date.now();
+          const { lbl, ...u } = nx(c, g);
+          Object.assign(c, u, { t: Date.now(), ns: c.ns || dk() });
+          if (ahead && cdk.ahead > 0) cdk.ahead--;
+          cdTally(g, 1);
+          cdk.show = false;
+          cdk.busy = 0;
+          cdk.enter = 1;
+          cardsSave();
+          rCards();
+          if (!cdQueue().q.length) confetti();
+        };
+        const sc = $("fc-scene");
+        if (sc && !reduceMotion()) {
+          // slide the old card away, then show the next one
+          cdk.busy = 1;
+          sc.classList.add(g === 1 ? "outL" : "outR");
+          setTimeout(apply, 220);
+        } else apply();
+      }
+
+      function cdUndo() {
+        const u = cdk.undo;
+        if (!u) return;
+        cards[u.id] = { ...u.p, t: Date.now() };
+        if (u.g) cdTally(u.g, -1);
+        cdk.undo = null;
+        cdk.show = false;
+        cdk.enter = 1;
+        cardsSave();
+        rCards();
+      }
+
+      function cdFlag() {
+        const c = cdQueue().q[0];
+        if (!c) return;
+        c.flag = !c.flag;
+        c.t = Date.now();
+        cardsSave();
+        rCards();
+      }
+
+      function confetti() {
+        if (reduceMotion()) return;
+        const cols = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+        for (let i = 0; i < 70; i++) {
+          const e = document.createElement("i");
+          e.className = "cf";
+          e.style.cssText = `left:${Math.random() * 100}vw;background:${cols[i % cols.length]};--dx:${Math.round(Math.random() * 160 - 80)}px;animation-duration:${1.6 + Math.random() * 1.4}s;animation-delay:${Math.random() * 0.4}s`;
+          document.body.appendChild(e);
+          setTimeout(() => e.remove(), 3600);
+        }
+      }
+
+      function statCard() {
+        const l = cdLog(),
+          t = l[dk()] || { n: 0, ok: 0 };
+        let streak = 0;
+        const d = new Date();
+        if (!(l[dk(d)] && l[dk(d)].n)) d.setDate(d.getDate() - 1);
+        while (l[dk(d)] && l[dk(d)].n) {
+          streak++;
+          d.setDate(d.getDate() - 1);
+        }
+        const days = [...Array(7)].map((_, i) => {
+          const x = new Date();
+          x.setDate(x.getDate() - 6 + i);
+          return [x, l[dk(x)] || { n: 0 }];
+        });
+        const mx = Math.max(10, ...days.map((x) => x[1].n));
+        const bars = days
+          .map(([x, e], i) => {
+            const h = Math.max(2, (e.n / mx) * 60);
+            return `<rect class="fcbar" style="animation-delay:${i * 60}ms" x="${i * 28 + 3}" y="${66 - h}" width="22" height="${h}" rx="4" fill="var(--pr)"><title>${dk(x)}: ${e.n} reviewed</title></rect><text x="${i * 28 + 14}" y="80" text-anchor="middle" font-size="9" fill="var(--mu)">${"SMTWTFS"[x.getDay()]}</text>`;
+          })
+          .join("");
+        return `<div class="card"><h2>Study stats</h2><div class="grid"><div class="kpi"><b>${t.n}</b><span>Reviewed today</span></div><div class="kpi"><b>${t.n ? Math.round((t.ok / t.n) * 100) + "%" : "—"}</b><span>Recalled today</span></div><div class="kpi"><b>${streak}</b><span>Day streak</span></div></div><svg viewBox="0 0 196 86" style="width:100%;max-width:360px;margin-top:10px">${bars}</svg></div>`;
+      }
+
       function rCards() {
         const L = live(),
           tree = deckTree(),
           { due, nw, q } = cdQueue(),
           c = q[0],
-          list = L.filter(
-            (x) =>
-              inDeck(x, cdk.deck) &&
-              (!cdk.q || (x.f + x.b + x.deck + x.tags).toLowerCase().includes(cdk.q.toLowerCase())),
-          ),
-          nxt = L.filter((x) => x.rp && x.due > Date.now()).sort((a, b) => a.due - b.due)[0];
+          now = Date.now();
+        const list = L.filter(
+          (x) =>
+            inDeck(x, cdk.deck) &&
+            (!cdk.q || (plain(x.f) + plain(x.b) + x.deck + x.tags).toLowerCase().includes(cdk.q.toLowerCase())),
+        );
+        const nxt = L.filter((x) => x.rp && x.due > now).sort((a, b) => a.due - b.due)[0];
+        const today = (cdLog()[dk()] || { n: 0 }).n,
+          flagged = L.filter((x) => x.flag).length;
+
         const study = c
-          ? `<div class="sm mu" style="text-align:center">${esc(c.deck.replace(/::/g, " › "))}</div><div class="fcface">${cleanHtml(c.f)}</div>${cdk.show ? `<hr><div class="fcface">${cleanHtml(c.b)}</div>${c.tags ? `<div class="sm mu" style="text-align:center">${esc(c.tags)}</div>` : ""}<div class="fcrate">${[1, 2, 3, 4].map((g) => `<button class="btn ${g === 3 ? "p" : ""}" onclick="cdRate(${g})">${["Again", "Hard", "Good", "Easy"][g - 1]}<br><small>${nx(c, g).lbl}</small></button>`).join("")}</div>` : `<div class="fcrate"><button class="btn p" onclick="cdShow()">Show answer (space)</button></div>`}`
-          : `<p class="mu" style="text-align:center">${L.length ? "All done for now." + (nxt ? " Next card " + new Date(nxt.due).toLocaleString() : "") : "No cards yet. Add one or import a deck below."}</p>`;
-        $("v-cards").innerHTML =
-          `<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">Flashcards</h2><select onchange="cdk.deck=this.value;cdk.show=false;rCards()" aria-label="Deck"><option value="All">All decks</option>${tree.map((d) => `<option value="${esc(d.name)}" ${d.name === cdk.deck ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(d.depth)}${esc(d.label)} (${d.n})</option>`).join("")}</select></div><p class="fcn"><span class="n">New ${nw.length}</span><span class="l">Learning ${due.filter((x) => stOf(x) !== 2).length}</span><span class="d">To review ${due.filter((x) => stOf(x) === 2).length}</span></p>${study}${cdk.undo ? `<div style="text-align:center;margin-top:8px"><button class="btn s" onclick="cdUndo()">Undo (Z)</button></div>` : ""}</div>${deckCard()}
-<div class="card"><h2>Add a card</h2><input id="cf-d" placeholder="Deck" value="${cdk.deck === "All" ? "" : esc(cdk.deck)}"><textarea id="cf-f" rows="2" placeholder="Front"></textarea><textarea id="cf-b" rows="2" placeholder="Back"></textarea><button class="btn p" onclick="cdAddCard()">Add card</button></div>
-<div class="card"><h2>Anki import and export</h2><p class="mu">AnkiWeb has no public sync for websites, so use files. In Anki, choose Export. Notes in Plain Text (.txt) works best. A deck package (.apkg) needs "Support older Anki versions" ticked. Images and sounds are not imported, and imported cards start as new.</p><input type="file" accept=".txt,.csv,.tsv,.apkg,.colpkg" onchange="cdImport(this)"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="cdExport()">Export all cards for Anki</button>${cdk.deck !== "All" ? `<button class="btn d" onclick="cdDelDeck()">Delete this deck</button>` : ""}</div></div>
+          ? `<div class="fcmeta"><span class="sm mu">${esc(c.deck.replace(/::/g, " › "))}</span><span class="fcact"><button class="btn s" onclick="cdFlag()">${c.flag ? "★ Flagged" : "☆ Flag"}</button><button class="btn s" onclick="cdEdit()">Edit</button></span></div>
+       <div class="fcscene ${cdk.enter ? "in" : ""}" id="fc-scene"><div class="fcflip ${cdk.show ? "flip" : ""}" id="fc-flip">
+         <div class="fcside"><div class="fcface">${cleanHtml(c.f)}</div></div>
+         <div class="fcside fcback"><div class="fcface">${cleanHtml(c.b)}</div>${c.tags ? `<div class="sm mu" style="text-align:center">${esc(c.tags)}</div>` : ""}</div>
+       </div></div>
+       <div class="fcrate" id="fc-rate">${rateHtml(c)}</div>
+       <div class="fcprog"><div style="width:${Math.round((today / (today + q.length)) * 100)}%"></div></div>
+       <div class="sm mu" style="text-align:center">Reviewed today ${today} · ${q.length} left</div>`
+          : `<div class="fcdone"><div class="fcemoji">${L.length ? "🎉" : "🃏"}</div><p class="mu">${
+              L.length
+                ? "All done for now." + (nxt ? " Next card " + new Date(nxt.due).toLocaleString() : "")
+                : "No cards yet. Add one or import a deck below."
+            }</p>${nxt ? `<button class="btn" onclick="cdk.ahead=(cdk.ahead||0)+10;rCards()">Study 10 cards ahead</button>` : ""}</div>`;
+
+        $("v-cards").innerHTML = `<div class="card">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">Flashcards</h2>
+    <button class="pill ${cdk.flagOnly ? "on" : ""}" onclick="cdk.flagOnly=!cdk.flagOnly;cdk.show=false;rCards()">★ Flagged<small>${flagged}</small></button>
+    <select onchange="cdk.deck=this.value;cdk.show=false;rCards()" aria-label="Deck"><option value="All">All decks</option>${tree
+      .map(
+        (d) =>
+          `<option value="${esc(d.name)}" ${d.name === cdk.deck ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(d.depth)}${esc(d.label)} (${d.n})</option>`,
+      )
+      .join("")}</select></div>
+  <p class="fcn"><span class="n">New ${nw.length}</span><span class="l">Learning ${due.filter((x) => stOf(x) !== 2).length}</span><span class="d">To review ${due.filter((x) => stOf(x) === 2).length}</span></p>
+  ${study}
+  ${cdk.undo ? `<div style="text-align:center;margin-top:8px"><button class="btn s" onclick="cdUndo()">Undo (Z)</button></div>` : ""}
+  <p class="sm mu" style="text-align:center;margin:8px 0 0">Keys: space = show answer, 1–4 = rate, F = flag, E = edit, Z = undo</p></div>
+${statCard()}${deckCard()}
+<div class="card"><h2>Add a card</h2><input id="cf-d" placeholder="Deck (use :: for sub-decks)" value="${cdk.deck === "All" ? "" : esc(cdk.deck)}"><textarea id="cf-f" rows="2" placeholder="Front" onfocus="cdk.side='f'"></textarea>${imgBox("a", "f")}<textarea id="cf-b" rows="2" placeholder="Back" onfocus="cdk.side='b'"></textarea>${imgBox("a", "b")}<button class="btn p" onclick="cdAddCard()">Add card</button></div>
+<div class="card"><h2>Anki import and export</h2><p class="mu">AnkiWeb has no public sync for websites, so use files. In Anki, choose Export. Notes in Plain Text (.txt) works best. A deck package (.apkg) needs "Support older Anki versions" ticked. Images inside a deck package (.apkg) are imported and shrunk to fit. Sounds are not, and imported cards start as new.</p><input type="file" accept=".txt,.csv,.tsv,.apkg,.colpkg" onchange="cdImport(this)"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="cdExport()">Export all cards for Anki</button>${cdk.deck !== "All" ? `<button class="btn d" onclick="cdDelDeck()">Delete this deck</button>` : ""}</div></div>
 <div class="card"><h2>All cards (${list.length})</h2><input placeholder="Search" value="${esc(cdk.q)}" oninput="cdk.q=this.value;clearTimeout(cdk.t);cdk.t=setTimeout(()=>{rCards();const i=document.querySelector('#v-cards input[placeholder=Search]');i.focus();i.setSelectionRange(99,99)},300)">${list
-            .slice(0, 100)
-            .map(
-              (x) =>
-                `<div class="trk"><div style="min-width:0"><b>${esc(x.deck)}</b><div class="sm">${esc(cleanHtml(x.f).replace(/<[^>]*>/g, " ")).slice(0, 120)}</div></div><button class="btn s" onclick="cdDelOne('${x.id}')">Delete</button></div>`,
-            )
-            .join("")}</div>${ccCard()}`;
+          .slice(0, 100)
+          .map(
+            (x) =>
+              `<div class="trk"><div style="min-width:0"><b>${x.flag ? "★ " : ""}${esc(x.deck)}</b><div class="sm">${esc(plain(x.f).replace(/<[^>]*>/g, " ")).slice(0, 120)}</div></div><div style="display:flex;gap:6px"><button class="btn s" onclick="cdEdit('${x.id}')">Edit</button><button class="btn s" onclick="cdDelOne('${x.id}')">Delete</button></div></div>`,
+          )
+          .join("")}</div>
+${ccCard()}`;
+        cdk.enter = 0;
       }
+
+      document.addEventListener("keydown", (e) => {
+        if (view !== "cards" || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !$("mb").classList.contains("hidden"))
+          return;
+        if (e.key === "f") cdFlag();
+        else if (e.key === "e") cdEdit();
+      });
+
+      /* ---- images in cards: resized, stored inline as data URLs so backups and sync carry them ---- */
+      cdk.im = cdk.im || { a: { f: [], b: [] }, e: { f: [], b: [] } }; // a = "Add a card" form, e = edit window
+
+      function imgToData(blob, max = 900) {
+        return new Promise((res) => {
+          const u = URL.createObjectURL(blob),
+            im = new Image();
+          im.onload = () => {
+            const k = Math.min(1, max / Math.max(im.width, im.height)),
+              c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(im.width * k));
+            c.height = Math.max(1, Math.round(im.height * k));
+            const g = c.getContext("2d");
+            g.fillStyle = "#fff"; // transparent images stay readable in dark themes
+            g.fillRect(0, 0, c.width, c.height);
+            g.drawImage(im, 0, 0, c.width, c.height);
+            let d = c.toDataURL("image/webp", 0.82);
+            if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/jpeg", 0.85);
+            URL.revokeObjectURL(u);
+            res(d);
+          };
+          im.onerror = () => {
+            URL.revokeObjectURL(u);
+            res(null);
+          };
+          im.src = u;
+        });
+      }
+
+      const splitImgs = (h) => {
+        const imgs = [];
+        const text = String(h || "").replace(/<img\b[^>]*>/gi, (m) => {
+          const s = /src="([^"]+)"/.exec(m);
+          if (s) imgs.push(s[1]);
+          return "";
+        });
+        return { text: text.replace(/(<br\s*\/?>\s*)+$/i, "").trim(), imgs };
+      };
+      const imgTags = (a) => a.map((u) => `<img src="${u}" alt="">`).join("");
+      const plain = (h) => String(h ?? "").replace(/<img\b[^>]*>/gi, " [image] "); // light text for search and lists
+
+      const thumbs = (ctx, side) =>
+        cdk.im[ctx][side]
+          .map(
+            (u, i) =>
+              `<span class="cth"><img src="${u}" alt=""><button class="btn s" onclick="cdImgDel('${ctx}','${side}',${i})" aria-label="Remove image">×</button></span>`,
+          )
+          .join("");
+      const imgBox = (ctx, side) =>
+        `<div class="cimgrow"><label class="btn s">Add image<input type="file" accept="image/*" multiple hidden onchange="cdImgPick('${ctx}','${side}',this)"></label><span class="sm mu">or paste one with Ctrl+V</span></div><div class="cimgs" id="i${ctx}-${side}">${thumbs(ctx, side)}</div>`;
+
+      function cdImgRender() {
+        ["a", "e"].forEach((ctx) =>
+          ["f", "b"].forEach((side) => {
+            const el = $(`i${ctx}-${side}`);
+            if (el) el.innerHTML = thumbs(ctx, side);
+          }),
+        );
+      }
+      function cdImgDel(ctx, side, i) {
+        cdk.im[ctx][side].splice(i, 1);
+        cdImgRender();
+      }
+      async function cdImgAdd(ctx, side, files) {
+        let n = 0;
+        for (const f of files) {
+          if (!/^image\//.test(f.type)) continue;
+          const d = await imgToData(f);
+          if (d) {
+            cdk.im[ctx][side].push(d);
+            n++;
+          } else toast("Could not read " + f.name);
+        }
+        cdImgRender();
+        if (n) toast(n + " image" + (n > 1 ? "s" : "") + " added");
+      }
+      function cdImgPick(ctx, side, input) {
+        const files = [...input.files];
+        input.value = "";
+        return cdImgAdd(ctx, side, files);
+      }
+
+      function cdAddCard() {
+        const f = $("cf-f").value.trim(),
+          b = $("cf-b").value.trim(),
+          d = $("cf-d").value.trim() || "Default",
+          im = cdk.im.a;
+        if ((!f && !im.f.length) || (!b && !im.b.length)) return toast("Write text or add an image on both sides");
+        const html = (t, a) => esc(t).replace(/\n/g, "<br>") + (a.length ? (t ? "<br>" : "") + imgTags(a) : "");
+        addCards([[d, html(f, im.f), html(b, im.b), ""]]);
+        cdk.im.a = { f: [], b: [] };
+        cdk.deck = d;
+        rCards();
+        toast("Card added");
+      }
+
+      function cdEdit(id) {
+        const c = id ? cards[id] : cdQueue().q[0];
+        if (!c) return;
+        const F = splitImgs(c.f),
+          B = splitImgs(c.b);
+        cdk.im.e = { f: F.imgs, b: B.imgs };
+        modal(
+          "Edit card",
+          `<div class="fl"><input id="ce-d" value="${esc(c.deck)}" placeholder="Deck (use :: for sub-decks)"><input id="ce-t" value="${esc(c.tags || "")}" placeholder="Tags"></div>
+     <label class="sm mu">Front (HTML)</label><textarea id="ce-f" rows="4" onfocus="cdk.side='f'">${esc(F.text)}</textarea>${imgBox("e", "f")}
+     <label class="sm mu">Back (HTML)</label><textarea id="ce-b" rows="4" onfocus="cdk.side='b'">${esc(B.text)}</textarea>${imgBox("e", "b")}
+     <p class="sm mu">Images are shown under the text.</p>`,
+          `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn p" onclick="cdEditSave('${c.id}')">Save</button>`,
+        );
+      }
+
+      function cdEditSave(id) {
+        const c = cards[id],
+          im = cdk.im.e,
+          F = $("ce-f").value.trim(),
+          B = $("ce-b").value.trim();
+        if (!c || (!F && !im.f.length) || (!B && !im.b.length))
+          return alert("Front and back each need text or an image.");
+        Object.assign(c, {
+          deck: $("ce-d").value.trim() || "Default",
+          tags: $("ce-t").value.trim(),
+          f: cleanHtml(F + imgTags(im.f)),
+          b: cleanHtml(B + imgTags(im.b)),
+          t: Date.now(),
+        });
+        closeModal();
+        cardsSave();
+        rCards();
+        toast("Card saved");
+      }
+
+      /* paste an image anywhere on the Flashcards tab: it goes to the side you last clicked into */
+      document.addEventListener("paste", (e) => {
+        if (view !== "cards") return;
+        const files = [...(e.clipboardData?.items || [])]
+          .filter((x) => x.type.startsWith("image/"))
+          .map((x) => x.getAsFile())
+          .filter(Boolean);
+        if (!files.length) return;
+        e.preventDefault();
+        const ctx = $("ie-f") && !$("mb").classList.contains("hidden") ? "e" : "a";
+        cdImgAdd(ctx, cdk.side || "f", files);
+      });
+      /* tap an image on a card to enlarge it */
+      document.addEventListener("click", (e) => {
+        const i = e.target.closest && e.target.closest("img.cimg");
+        if (i && !i.closest("#m-b"))
+          modal(
+            "Image",
+            `<img src="${i.src}" alt="" style="max-width:100%;display:block;margin:auto;border-radius:10px">`,
+          );
+      });
+
+      /* images inside an .apkg deck package: read them from the zip, shrink them and put them into the cards */
+      async function apkgImages(z, out) {
+        let media = {};
+        try {
+          media = JSON.parse(await z.file("media").async("string"));
+        } catch {}
+        const idOf = {};
+        for (const k in media) idOf[media[k]] = k;
+        const re = /<img\b[^>]*?\bsrc=(["']?)([^"'\s>]+)\1[^>]*>/gi,
+          safe = (n) => {
+            try {
+              return decodeURIComponent(n);
+            } catch {
+              return n;
+            }
+          };
+        const names = new Set();
+        out.forEach((r) =>
+          [r[1], r[2]].forEach((h) => {
+            for (const m of String(h).matchAll(re)) names.add(m[2]);
+          }),
+        );
+        const url = {};
+        for (const n of names) {
+          const key = idOf[n] ?? idOf[safe(n)],
+            f = key !== undefined && z.file(key);
+          if (f) url[n] = await imgToData(await f.async("blob"));
+        }
+        const swap = (h) => String(h).replace(re, (m, q, n) => (url[n] ? `<img src="${url[n]}" alt="">` : "[image]"));
+        out.forEach((r) => {
+          r[1] = swap(r[1]);
+          r[2] = swap(r[2]);
+        });
+      }
+
       document.addEventListener("keydown", (e) => {
         if (view !== "cards" || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
         if (e.key === " ") {
