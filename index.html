@@ -6582,42 +6582,6 @@ If you believe the official answer is wrong, add a final section "Note on the an
           )}</tbody></table></div><p class="sm mu">A parent deck includes all of its sub-decks. Name a deck like <code>Physics::Optics</code> to make it a child of <code>Physics</code>.</p></div>`;
       }
 
-      function ccCard() {
-        const k = cc();
-        const f = (id, label, v) =>
-          `<div><label class="sm mu" for="${id}">${label}</label><input id="${id}" value="${esc(v)}"></div>`;
-        return `<div class="card"><h2>Anki settings</h2><div class="fl">${f("cc-steps", "Learning steps (minutes)", k.steps)}${f("cc-rsteps", "Relearning steps (minutes)", k.rsteps)}${f("cc-grad", "Graduating interval (days)", k.grad)}${f("cc-easy", "Easy interval (days)", k.easy)}${f("cc-new", "New cards per day", k.newDay)}${f("cc-ease", "Starting ease (%)", Math.round(k.ease * 100))}${f("cc-bonus", "Easy bonus (%)", Math.round(k.bonus * 100))}${f("cc-hard", "Hard interval (%)", Math.round(k.hard * 100))}${f("cc-im", "Interval modifier (%)", Math.round(k.im * 100))}${f("cc-max", "Maximum interval (days)", k.maxIv)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="ccSave()">Save</button><button class="btn" onclick="ccReset()">Defaults</button></div><p class="sm mu">Separate steps with spaces, for example "1 10". With the defaults a new card shows &lt;1m, &lt;6m, &lt;10m and 3d on its four buttons.</p></div>`;
-      }
-
-      function ccSave() {
-        const g = (id) => +$(id).value;
-        const v = ["cc-grad", "cc-easy", "cc-new", "cc-ease", "cc-bonus", "cc-hard", "cc-im", "cc-max"].map(g);
-        if (
-          !stepsOf($("cc-steps").value).length ||
-          v.some((x) => !(x >= 0)) ||
-          !(v[0] >= 1 && v[1] >= 1 && v[3] >= 130 && v[7] >= 1)
-        )
-          return alert(
-            "Please check the numbers. Learning steps need at least one value, ease must be 130 or more, and intervals must be 1 day or more.",
-          );
-        lsSet(LS_CCFG, {
-          steps: $("cc-steps").value.trim(),
-          rsteps: $("cc-rsteps").value.trim(),
-          grad: v[0],
-          easy: v[1],
-          newDay: v[2],
-          ease: v[3] / 100,
-          bonus: v[4] / 100,
-          hard: v[5] / 100,
-          im: v[6] / 100,
-          maxIv: v[7],
-        });
-        cdk.show = false;
-        rCards();
-        toast("Anki settings saved");
-        autoBackup();
-      }
-
       function ccReset() {
         lsSet(LS_CCFG, {});
         rCards();
@@ -6804,19 +6768,54 @@ If you believe the official answer is wrong, add a final section "Note on the an
               .join("")
           : `<button class="btn p" onclick="cdShow()">Show answer (space)</button>`;
 
+      /* ---- random order: each card gets a random number that stays fixed until you reshuffle ---- */
+      const SHUF_KEY = "jee_pro_cardshuffle";
+      const shuf = () => cdk.shuffle ?? (cdk.shuffle = lsGet(SHUF_KEY) === true);
+      const rkOf = (c) => ((cdk.rk = cdk.rk || {})[c.id] ??= Math.random());
+
+      function cdShuffle() {
+        cdk.shuffle = !shuf();
+        lsSet(SHUF_KEY, cdk.shuffle);
+        cdk.rk = {};
+        cdk.show = false;
+        cdk.enter = 1;
+        rCards();
+        toast(cdk.shuffle ? "Cards shuffled" : "Back to normal order");
+      }
+
+      function cdReshuffle() {
+        cdk.rk = {};
+        cdk.show = false;
+        cdk.enter = 1;
+        rCards();
+        toast("Reshuffled");
+      }
+
       function cdQueue() {
-        const now = Date.now();
+        const now = Date.now(),
+          k = cc();
         const l = live().filter((c) => inDeck(c, cdk.deck) && (!cdk.flagOnly || c.flag));
-        const due = l.filter((c) => c.rp && c.due <= now).sort((a, b) => a.due - b.due);
+        const isLearn = (c) => c.rp && (stOf(c) === 1 || stOf(c) === 3);
+        const byRk = (a, b) => rkOf(a) - rkOf(b);
+        const learn = l.filter(isLearn).sort((a, b) => a.due - b.due); // every card still being learned
+        const learnDue = learn.filter((c) => c.due <= now); // ...and the ones whose step has come round
+        const revDue = l
+          .filter((c) => c.rp && !isLearn(c) && c.due <= now)
+          .sort(shuf() ? byRk : (a, b) => a.due - b.due);
         const used = live().filter((c) => c.ns === dk()).length;
-        const nw = l.filter((c) => !c.rp).slice(0, Math.max(0, cc().newDay - used));
-        let q = [...due, ...nw];
+        const nw = l
+          .filter((c) => !c.rp)
+          .sort(shuf() ? byRk : () => 0)
+          .slice(0, Math.max(0, k.newDay - used));
+        const rest = [...revDue, ...nw];
+        let q = [...learnDue, ...(shuf() ? rest.sort(byRk) : rest)]; // learning cards that are due always come first
+        if (!q.length) q = learn.filter((c) => c.due <= now + (k.learnAhead ?? 20) * 6e4); // learn ahead: nothing else to do, so show it again now
         if (!q.length && cdk.ahead > 0)
           q = l
             .filter((c) => c.rp && c.due > now)
             .sort((a, b) => a.due - b.due)
             .slice(0, cdk.ahead); // "study ahead"
-        return { due, nw, q };
+        return { due: [...learnDue, ...revDue], nw, q, learn };
       }
 
       function cdShow() {
@@ -6918,7 +6917,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
       function rCards() {
         const L = live(),
           tree = deckTree(),
-          { due, nw, q } = cdQueue(),
+          { due, nw, q, learn } = cdQueue(),
           c = q[0],
           now = Date.now();
         const list = L.filter(
@@ -6948,16 +6947,17 @@ If you believe the official answer is wrong, add a final section "Note on the an
         $("v-cards").innerHTML = `<div class="card">
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">Flashcards</h2>
     <button class="pill ${cdk.flagOnly ? "on" : ""}" onclick="cdk.flagOnly=!cdk.flagOnly;cdk.show=false;rCards()">★ Flagged<small>${flagged}</small></button>
+    <button class="pill ${shuf() ? "on" : ""}" onclick="cdShuffle()">🔀 Shuffle</button>${shuf() ? `<button class="btn s" onclick="cdReshuffle()">Reshuffle</button>` : ""}
     <select onchange="cdk.deck=this.value;cdk.show=false;rCards()" aria-label="Deck"><option value="All">All decks</option>${tree
       .map(
         (d) =>
           `<option value="${esc(d.name)}" ${d.name === cdk.deck ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(d.depth)}${esc(d.label)} (${d.n})</option>`,
       )
       .join("")}</select></div>
-  <p class="fcn"><span class="n">New ${nw.length}</span><span class="l">Learning ${due.filter((x) => stOf(x) !== 2).length}</span><span class="d">To review ${due.filter((x) => stOf(x) === 2).length}</span></p>
+  <p class="fcn"><span class="n">New ${nw.length}</span><span class="l">Learning ${learn.length}</span><span class="d">To review ${due.filter((x) => stOf(x) === 2).length}</span></p>
   ${study}
   ${cdk.undo ? `<div style="text-align:center;margin-top:8px"><button class="btn s" onclick="cdUndo()">Undo (Z)</button></div>` : ""}
-  <p class="sm mu" style="text-align:center;margin:8px 0 0">Keys: space = show answer, 1–4 = rate, F = flag, E = edit, Z = undo</p></div>
+  <p class="sm mu" style="text-align:center;margin:8px 0 0">Keys: space = show answer, 1–4 = rate, F = flag, E = edit, S = shuffle, Z = undo</p></div>
 ${statCard()}${deckCard()}
 <div class="card"><h2>Add a card</h2><input id="cf-d" placeholder="Deck (use :: for sub-decks)" value="${cdk.deck === "All" ? "" : esc(cdk.deck)}"><textarea id="cf-f" rows="2" placeholder="Front" onfocus="cdk.side='f'"></textarea>${imgBox("a", "f")}<textarea id="cf-b" rows="2" placeholder="Back" onfocus="cdk.side='b'"></textarea>${imgBox("a", "b")}<button class="btn p" onclick="cdAddCard()">Add card</button></div>
 <div class="card"><h2>Anki import and export</h2><p class="mu">AnkiWeb has no public sync for websites, so use files. In Anki, choose Export. Notes in Plain Text (.txt) works best. A deck package (.apkg) needs "Support older Anki versions" ticked. Images inside a deck package (.apkg) are imported and shrunk to fit. Sounds are not, and imported cards start as new.</p><input type="file" accept=".txt,.csv,.tsv,.apkg,.colpkg" onchange="cdImport(this)"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="cdExport()">Export all cards for Anki</button>${cdk.deck !== "All" ? `<button class="btn d" onclick="cdDelDeck()">Delete this deck</button>` : ""}</div></div>
@@ -6970,6 +6970,20 @@ ${statCard()}${deckCard()}
           .join("")}</div>
 ${ccCard()}`;
         cdk.enter = 0;
+        cdWake(c, nxt);
+      }
+
+      /* when only waiting cards are left, come back by ourselves when the next one is due */
+      function cdWake(c, nxt) {
+        clearTimeout(cdk.wt);
+        if (c || !nxt || view !== "cards") return;
+        const wait = Math.min(Math.max(nxt.due - Date.now(), 1000), 36e5) + 300;
+        cdk.wt = setTimeout(() => {
+          const ae = document.activeElement;
+          if (view !== "cards" || cdk.show) return;
+          if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) return cdWake(null, nxt); // do not wipe what you are typing
+          rCards();
+        }, wait);
       }
 
       document.addEventListener("keydown", (e) => {
@@ -6977,7 +6991,45 @@ ${ccCard()}`;
           return;
         if (e.key === "f") cdFlag();
         else if (e.key === "e") cdEdit();
+        else if (e.key === "s") cdShuffle();
       });
+
+      function ccCard() {
+        const k = cc();
+        const f = (id, label, v) =>
+          `<div><label class="sm mu" for="${id}">${label}</label><input id="${id}" value="${esc(v)}"></div>`;
+        return `<div class="card"><h2>Anki settings</h2><div class="fl">${f("cc-steps", "Learning steps (minutes)", k.steps)}${f("cc-rsteps", "Relearning steps (minutes)", k.rsteps)}${f("cc-grad", "Graduating interval (days)", k.grad)}${f("cc-easy", "Easy interval (days)", k.easy)}${f("cc-new", "New cards per day", k.newDay)}${f("cc-ease", "Starting ease (%)", Math.round(k.ease * 100))}${f("cc-bonus", "Easy bonus (%)", Math.round(k.bonus * 100))}${f("cc-hard", "Hard interval (%)", Math.round(k.hard * 100))}${f("cc-im", "Interval modifier (%)", Math.round(k.im * 100))}${f("cc-max", "Maximum interval (days)", k.maxIv)}${f("cc-la", "Learn-ahead limit (minutes)", k.learnAhead ?? 20)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="ccSave()">Save</button><button class="btn" onclick="ccReset()">Defaults</button></div><p class="sm mu">Separate steps with spaces, for example "1 10". A card you fail keeps coming back, and with nothing else left it is shown again right away if its next step is within the learn-ahead limit. With the defaults a new card shows &lt;1m, &lt;6m, &lt;10m and 3d on its four buttons.</p></div>`;
+      }
+
+      function ccSave() {
+        const g = (id) => +$(id).value;
+        const v = ["cc-grad", "cc-easy", "cc-new", "cc-ease", "cc-bonus", "cc-hard", "cc-im", "cc-max", "cc-la"].map(g);
+        if (
+          !stepsOf($("cc-steps").value).length ||
+          v.some((x) => !(x >= 0)) ||
+          !(v[0] >= 1 && v[1] >= 1 && v[3] >= 130 && v[7] >= 1)
+        )
+          return alert(
+            "Please check the numbers. Learning steps need at least one value, ease must be 130 or more, and intervals must be 1 day or more.",
+          );
+        lsSet(LS_CCFG, {
+          steps: $("cc-steps").value.trim(),
+          rsteps: $("cc-rsteps").value.trim(),
+          grad: v[0],
+          easy: v[1],
+          newDay: v[2],
+          ease: v[3] / 100,
+          bonus: v[4] / 100,
+          hard: v[5] / 100,
+          im: v[6] / 100,
+          maxIv: v[7],
+          learnAhead: v[8],
+        });
+        cdk.show = false;
+        rCards();
+        toast("Anki settings saved");
+        autoBackup();
+      }
 
       /* ---- images in cards: resized, stored inline as data URLs so backups and sync carry them ---- */
       cdk.im = cdk.im || { a: { f: [], b: [] }, e: { f: [], b: [] } }; // a = "Add a card" form, e = edit window
