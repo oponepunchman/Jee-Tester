@@ -99,10 +99,10 @@ table.q-table{width:auto}table.q-table th,table.q-table td{border:1px solid var(
 <button type="button" id="g-forgot" class="btn s" style="border:0;justify-content:center" onclick="gForgot()">Forgot password?</button><p id="g-err" class="sm" role="status" style="margin:0"></p></form></div>
 <div id="portal" class="hidden">
 <header class="top"><div class="brand"><i>JEE</i><span>Practice Platform</span></div>
-<nav class="tabs"><button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button><button class="tab" data-v="data">Data &amp; Backup</button><button class="tab" data-v="settings">Settings</button></nav>
+<nav class="tabs"><button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button><button class="tab" data-v="data">Data &amp; Backup</button><button class="tab" data-v="cards">Flashcards</button><button class="tab" data-v="settings">Settings</button></nav>
 </header>
 <main class="wrap"><div id="resume"></div>
-<section id="v-home"></section><section id="v-practice" class="hidden"></section><section id="v-sessions" class="hidden"></section><section id="v-focus" class="hidden"></section><section id="v-bank" class="hidden"></section><section id="v-history" class="hidden"></section><section id="v-data" class="hidden"></section><section id="v-settings" class="hidden"></section></main></div>
+<section id="v-home"></section><section id="v-practice" class="hidden"></section><section id="v-sessions" class="hidden"></section><section id="v-focus" class="hidden"></section><section id="v-bank" class="hidden"></section><section id="v-history" class="hidden"></section><section id="v-data" class="hidden"></section><section id="v-settings" class="hidden"></section><section id="v-cards" class="hidden"></section></main></div>
 
 <div id="cbt" class="shell hidden">
 <div class="sh"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="c-title"></b><span id="c-mode" class="bdg a"></span></div>
@@ -232,8 +232,8 @@ const noteBox=q=>notes[q.id]&&notes[q.id].note?`<div class="sm" style="border-le
 
 /* ---- navigation ---- */
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>show(b.dataset.v));
-function show(v){view=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));["home","practice","sessions","focus","bank","history","data","settings"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
-  ({home:rHome,practice:rPractice,sessions:rSessions,focus:rFocus,bank:rBank,history:rHist,data:rData,settings:rSettings})[v]();rResume();updTab();fcUpdate()}
+function show(v){view=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));["home","practice","sessions","focus","bank","history","data","settings","cards"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
+  ({home:rHome,practice:rPractice,sessions:rSessions,focus:rFocus,bank:rBank,history:rHist,data:rData,settings:rSettings,cards:rCards})[v]();rResume();updTab();fcUpdate()}
 /* ---- dashboard ---- */
 function stats(list){let a=0,c=0,i=0;list.forEach(q=>{const s=qst[q.id];if(s){a++;s.r==="correct"?c++:i++}});return{t:list.length,a,c,i,u:list.length-a,acc:a?Math.round(c/a*1000)/10:0}}
 function rHome(){const g=stats(bank);
@@ -593,7 +593,7 @@ function progressCard(){const t=dayLog[dk()]||{n:0,c:0},{cur,best}=streaks(),pct
   <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:16px"><div class="scroll"><h3>Practice calendar</h3><svg width="${17*16}" height="${7*16}" viewBox="0 0 ${17*16} ${7*16}">${cells}</svg></div><div class="scroll"><h3>Last 14 days <span class="sm mu">(green = correct)</span></h3><svg width="${14*28}" height="120" viewBox="0 0 ${14*28} 120">${bars}</svg></div></div>
   <h3 style="margin-top:14px">Trend</h3>${trend}</div>`}
 /* ---- automatic backup (Chrome / Edge write into a file you choose) ---- */
-function backupPayload(){return{app:"jee-practice",saved:new Date().toISOString(),bank,history:hist,qstats:qst,aisol,figs,notes,days:dayLog,goal,sessions,focus:flog,countdowns:cds,tracks:tracks.filter(t=>t.type!=="file"),focusCfg:{set:fc.set,earned:fc.earned,done:fc.done},closed:closedSess,prefs:{theme:lsGet(LS_TH),layout:lsGet(LS_LAY),favs:lsGet(LS_FAV),src:fc.src}}}
+function backupPayload(){return{app:"jee-practice",saved:new Date().toISOString(),bank,history:hist,qstats:qst,aisol,figs,notes,days:dayLog,goal,sessions,focus:flog,countdowns:cds,tracks:tracks.filter(t=>t.type!=="file"),focusCfg:{set:fc.set,earned:fc.earned,done:fc.done},closed:closedSess,flash:cards,prefs:{theme:lsGet(LS_TH),layout:lsGet(LS_LAY),favs:lsGet(LS_FAV),src:fc.src}}}
 function markBackup(){bk.last=Date.now();lsSet(LS_BKT,bk.last)}
 async function writeBackup(ask){const h=bk.h;if(!h)return false;try{let p=await h.queryPermission({mode:"readwrite"});if(p!=="granted"&&ask)p=await h.requestPermission({mode:"readwrite"});if(p!=="granted"){bk.need=true;return false}
   const w=await h.createWritable();await w.write(JSON.stringify(backupPayload()));await w.close();bk.need=false;bk.err="";markBackup();return true}catch(e){bk.err=e.message;return false}}
@@ -785,7 +785,7 @@ async function cPush(f,extra){const pl=backupPayload();if(extra&&extra.length){c
   const b="jee"+Date.now(),meta=JSON.stringify({name:CLOUD_FILE,parents:["appDataFolder"],mimeType:"application/json"});
   return(await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version,modifiedTime",{method:"POST",headers:{"Content-Type":`multipart/related; boundary=${b}`},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json()}
 /* merge a copy from the cloud into this device: nothing is ever deleted here, newer results win */
-function cloudMerge(v){const r={q:0,h:0};if(!v||typeof v!=="object")return r;
+function cloudMerge(v){const r={q:0,h:0};if(!v||typeof v!=="object")return r;mergeCards(v.flash);
   if(Array.isArray(v.closed)){closedSess=[...new Set([...closedSess,...v.closed])].slice(-400);putMeta(LS_CLOSED,closedSess);v.closed.forEach(id=>{if(sessions.some(s=>s.sessionId===id)&&!(act&&act.sessionId===id))dropSess(id)})}
   if(Array.isArray(v.bank)){const ids=new Set(bank.map(q=>q.id)),dl=new Set(delIds);v.bank.forEach(q=>{if(q&&q.id&&q.text&&q.type&&q.answer!==undefined&&!ids.has(q.id)&&!dl.has(q.id)){bank.push(q);ids.add(q.id);r.q++}});if(r.q)saveBank()}
   if(Array.isArray(v.history)){const have=new Set(hist.map(h=>h.reportId));v.history.forEach(h=>{if(h&&h.reportId&&!have.has(h.reportId)){hist.push(h);have.add(h.reportId);r.h++}});if(r.h){hist.sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)));idbSet(LS_HIST,hist)}}
@@ -915,7 +915,7 @@ async function enter(){const u=auth.currentUser,h=await sha(u.uid),g=gUser(),own
  if(main)lsSet(LS_OWN,h);else{const id=h.slice(0,16);NS="u_"+id+"_";DB_NAME="JEEMainCBT_DB_"+id}
  try{const t=JSON.parse(sessionStorage.getItem(TOK));if(t&&t[2]===u.uid)[ctoken,cexp]=t;else{ctoken="";cexp=0}}catch{}
  FA.onAuthStateChanged(auth,x=>{if(x?.uid!==u.uid)location.reload()});
- $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();cloud.cid="firebase";cloud.email=u.email||u.uid;cloud.err="";cloud.need=false;cSave()}
+ $("gate").classList.add("hidden");$("portal").classList.remove("hidden");if(!ready)await init();await cardsLoad();cloud.cid="firebase";cloud.email=u.email||u.uid;cloud.err="";cloud.need=false;cSave()}
 async function boot(){applyTheme();$("gate").classList.remove("hidden");if(!location.protocol.startsWith("http"))return gMsg("Sign-in works only from your website address.");
  gMsg("Loading…");try{const[app,a]=await Promise.all([import(FB_URL+"app.js"),import(FB_URL+"auth.js")]);FA=a;auth=a.getAuth(app.initializeApp(FB_CFG));$("g-rem").checked=lsGet(LS_REM)!==false;await auth.authStateReady();await gRemember();gMsg("");if(auth.currentUser)await enter()}catch(e){gMsg(auth?fbErr(e):"Could not load sign-in. Check your internet or ad blocker, then reload.")}}
 async function signOut(){if(!confirm("Sign out? Your data stays saved on this device."))return;flush();if(ctoken)await cloudSync();await FA.signOut(auth);sessionStorage.removeItem(TOK);location.reload()}
@@ -924,6 +924,52 @@ function cloudBoot(){if(!cloud.email)return;if(ctoken&&Date.now()<cexp){if(cloud
 function cUi(){if($("cl-card")&&(view==="data"||view==="settings"))$("cl-card").outerHTML=cloudCard()}
 function cloudCard(){const u=auth?.currentUser,on=!!cloud.email,st=!on?"Google Drive is not connected, so your data is saved only on this device.":cloud.busy?"Syncing…":cloud.err?esc(cloud.err):cloud.last?"Last synced "+ago(cloud.last):"Not synced yet";
  return`<div class="card" id="cl-card"><h2>Account and cloud backup</h2><p>Signed in as <b>${esc(u?.displayName||mask(u?.email||""))}</b></p><p class="mu">${st}${!on&&cloud.err?" "+esc(cloud.err):""}</p>${on?`<label class="frow">Back up automatically<button class="sw ${cloud.auto?"on":""}" aria-label="Automatic backup" onclick="cloud.auto=!cloud.auto;cSave();cUi()"></button></label>`:""}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" onclick="${!on||cloud.need?"cloudReconnect()":"cloudSync()"}">${!on?"Connect Google Drive":cloud.need?"Reconnect":"Sync now"}</button><button class="btn" onclick="signOut()">Sign out</button>${on?`<button class="btn d" onclick="cloudDel()">Delete cloud backup</button>`:""}</div></div>`}
+/* ---- Flashcards (Anki-style) ---- */
+const LS_CARD="jee_pro_cards_v1",NEWMAX=20;let cards={},cdk={deck:"All",show:false,q:""};
+const cardsLoad=async()=>{cards=(await getMeta(LS_CARD))||{}},live=()=>Object.values(cards).filter(c=>!c.del);
+const cardsSave=()=>{putMeta(LS_CARD,cards,true);autoBackup()};
+function mergeCards(o){if(!o||typeof o!=="object")return;let ch=0;for(const k in o){const a=o[k],b=cards[k];if(a&&a.id&&(!b||(a.t||0)>(b.t||0))){cards[k]=a;ch=1}}if(ch){putMeta(LS_CARD,cards,true);if(view==="cards")rCards()}}
+function cleanHtml(h){const t=document.createElement("template");t.innerHTML=String(h||"").replace(/\[sound:[^\]]*\]/g,"");t.content.querySelectorAll("img").forEach(e=>e.replaceWith("[image]"));
+ t.content.querySelectorAll("script,style,iframe,object,embed,link,meta,form,audio,video,source,base,svg").forEach(e=>e.remove());
+ t.content.querySelectorAll("*").forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))e.removeAttribute(a.name)}));return t.innerHTML}
+const mkCard=(deck,f,b,tags)=>({id:"k"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),deck:deck||"Default",f:cleanHtml(f),b:cleanHtml(b),tags:tags||"",due:0,iv:0,ez:2.5,rp:0,lp:0,ns:"",t:Date.now()});
+function addCards(list){const have=new Set(live().map(c=>c.deck+"|"+c.f+"|"+c.b));let n=0;list.forEach(([d,f,b,t])=>{if(!f||!b)return;const c=mkCard(d,f,b,t),k=c.deck+"|"+c.f+"|"+c.b;if(have.has(k))return;have.add(k);cards[c.id]=c;n++});if(n)cardsSave();return n}
+const dayStart=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
+function nx(c,g){const first=!c.iv,now=Date.now();let iv=c.iv,ez=c.ez,m=0;
+ if(g===1){m=10;iv=0;ez-=.2}else if(g===2){iv=first?1:Math.max(c.iv+1,Math.round(c.iv*1.2));ez-=.15}else if(g===3)iv=first?1:Math.max(c.iv+1,Math.round(c.iv*ez));else{iv=first?4:Math.max(c.iv+2,Math.round(c.iv*ez*1.3));ez+=.15}
+ ez=Math.min(3,Math.max(1.3,ez));return{iv,ez,due:m?now+m*6e4:dayStart(now+iv*864e5),lp:c.lp+(g===1&&c.iv>0?1:0),rp:c.rp+1,lbl:m?m+"m":iv<30?iv+"d":iv<365?Math.round(iv/30)+"mo":(iv/365).toFixed(1)+"y"}}
+function cdQueue(){const now=Date.now(),l=live().filter(c=>cdk.deck==="All"||c.deck===cdk.deck),due=l.filter(c=>c.rp&&c.due<=now).sort((a,b)=>a.due-b.due),used=live().filter(c=>c.ns===dk()).length,nw=l.filter(c=>!c.rp).slice(0,Math.max(0,NEWMAX-used));return{due,nw,q:[...due,...nw]}}
+function cdShow(){cdk.show=true;rCards()}
+function cdRate(g){const c=cdQueue().q[0];if(!c||!cdk.show)return;const{lbl,...u}=nx(c,g);Object.assign(c,u,{t:Date.now(),ns:c.ns||dk()});cdk.show=false;cardsSave();rCards()}
+function cdAdd(){const f=$("cf-f").value.trim(),b=$("cf-b").value.trim(),d=$("cf-d").value.trim()||"Default";if(!f||!b)return toast("Write both sides");addCards([[d,esc(f).replace(/\n/g,"<br>"),esc(b).replace(/\n/g,"<br>"),""]]);cdk.deck=d;rCards();toast("Card added")}
+function cdDelDeck(){if(cdk.deck==="All"||!confirm(`Delete deck "${cdk.deck}" and its cards?`))return;live().forEach(c=>{if(c.deck===cdk.deck){cards[c.id]={id:c.id,del:1,t:Date.now()}}});cdk.deck="All";cardsSave();rCards()}
+function cdDelOne(id){cards[id]={id,del:1,t:Date.now()};cardsSave();rCards()}
+function cdExport(){const rows=live().map(c=>[c.f,c.b,c.deck,c.tags].map(x=>String(x).replace(/[\t\r\n]+/g," ")).join("\t"));if(!rows.length)return toast("No cards yet");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["#separator:tab\n#html:true\n#deck column:3\n#tags column:4\n"+rows.join("\n")],{type:"text/plain"}));a.download="flashcards-for-anki.txt";a.click()}
+const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(new Error("Could not load a helper library. Check your connection."));document.head.appendChild(s)});
+function splitQ(l,sep){if(!l.includes('"'))return l.split(sep);const o=[];let c="",q=0;for(let i=0;i<l.length;i++){const h=l[i];if(h==='"'){if(q&&l[i+1]==='"'){c+='"';i++}else q=!q}else if(h===sep&&!q){o.push(c);c=""}else c+=h}o.push(c);return o}
+function parseText(t,name){const m={},rows=[];t.replace(/\r/g,"").split("\n").forEach(L=>{if(!L.trim())return;if(L[0]==="#"){const x=L.match(/^#([\w ]+):(.*)$/);if(x)m[x[1].trim()]=x[2].trim();return}rows.push(L)});
+ const sep=m.separator?({tab:"\t",comma:",",semicolon:";",pipe:"|",space:" "}[m.separator]||m.separator):(rows[0]||"").includes("\t")?"\t":(rows[0]||"").includes(";")&&!(rows[0]||"").includes(",")?";":",";
+ const skip=new Set(["guid column","notetype column","deck column","tags column"].map(k=>+m[k]).filter(Boolean)),html=m.html==="true",e=x=>html?x:esc(x);
+ return rows.map(L=>{const f=splitQ(L,sep),c=f.filter((_,i)=>!skip.has(i+1));return[m["deck column"]?f[m["deck column"]-1]:name,e(c[0]||""),e(c[1]||""),m["tags column"]?f[m["tags column"]-1]:""]})}
+const clz=/\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g;
+async function readApkg(file){await Promise.all([window.JSZip||loadJs("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"),window.initSqlJs||loadJs("https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js")]);
+ const z=await JSZip.loadAsync(file),n=Object.keys(z.files),nm=n.includes("collection.anki21")?"collection.anki21":n.includes("collection.anki2")&&!n.includes("collection.anki21b")?"collection.anki2":"";
+ if(!nm)throw new Error("This deck file is in Anki's newest format. In Anki choose Export, Anki Deck Package (.apkg), and tick \"Support older Anki versions\". Or export as Notes in Plain Text (.txt).");
+ const SQL=await initSqlJs({locateFile:f=>"https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/"+f}),d=new SQL.Database(await z.file(nm).async("uint8array")),col=d.exec("select models,decks from col")[0].values[0],M=JSON.parse(col[0]),D=JSON.parse(col[1]);
+ const out=[];(d.exec("select n.mid,n.tags,n.flds,(select did from cards c where c.nid=n.id limit 1) from notes n")[0]?.values||[]).forEach(([mid,tags,flds,did])=>{const f=String(flds).split("\x1f"),deck=((D[did]||{}).name||"Imported").replace(/\x1f/g,"::"),t=String(tags).trim();
+  if((M[mid]||{}).type===1)[...new Set([...f[0].matchAll(clz)].map(x=>x[1]))].forEach(k=>out.push([deck,f[0].replace(clz,(a,i,x,h)=>i===k?`<b>[${h||"..."}]</b>`:x),f[0].replace(clz,(a,i,x)=>i===k?`<b>${x}</b>`:x)+(f[1]?"<br>"+f[1]:""),t]));
+  else out.push([deck,f[0],f[1]||"",t])});return out}
+async function cdImport(inp){const file=inp.files[0];if(!file)return;toast("Importing…");try{const base=file.name.replace(/\.[^.]+$/,""),list=/\.(apkg|colpkg)$/i.test(file.name)?await readApkg(file):parseText(await file.text(),base),n=addCards(list);cdk.deck="All";rCards();toast(`${n} card(s) added, ${list.length-n} skipped as duplicates`)}catch(e){toast(e.message)}inp.value=""}
+function rCards(){const L=live(),decks=[...new Set(L.map(c=>c.deck))].sort(),{due,nw,q}=cdQueue(),c=q[0],list=cdk.q?L.filter(x=>(x.f+x.b+x.deck+x.tags).toLowerCase().includes(cdk.q.toLowerCase())):L,nxt=L.filter(x=>x.rp&&x.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+ const study=c?`<div class="fcface">${cleanHtml(c.f)}</div>${cdk.show?`<hr><div class="fcface">${cleanHtml(c.b)}</div><div class="fcrate">${[1,2,3,4].map(g=>`<button class="btn ${g===3?"p":""}" onclick="cdRate(${g})">${["Again","Hard","Good","Easy"][g-1]}<br><small>${nx(c,g).lbl}</small></button>`).join("")}</div>`:`<div class="fcrate"><button class="btn p" onclick="cdShow()">Show answer (space)</button></div>`}`
+  :`<p class="mu" style="text-align:center">${L.length?"All done for now."+(nxt?" Next card "+new Date(nxt.due).toLocaleString():""):"No cards yet. Add one or import a deck below."}</p>`;
+ $("v-cards").innerHTML=`<div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">Flashcards</h2><select onchange="cdk.deck=this.value;cdk.show=false;rCards()" aria-label="Deck"><option>All</option>${decks.map(d=>`<option ${d===cdk.deck?"selected":""}>${esc(d)}</option>`).join("")}</select></div><p class="mu">New ${nw.length} · Due ${due.length}</p>${study}</div>
+<div class="card"><h2>Add a card</h2><input id="cf-d" placeholder="Deck" value="${cdk.deck==="All"?"":esc(cdk.deck)}"><textarea id="cf-f" rows="2" placeholder="Front"></textarea><textarea id="cf-b" rows="2" placeholder="Back"></textarea><button class="btn p" onclick="cdAdd()">Add card</button></div>
+<div class="card"><h2>Anki import and export</h2><p class="mu">AnkiWeb has no public sync for websites, so use files. In Anki, choose Export. Notes in Plain Text (.txt) works best. A deck package (.apkg) needs "Support older Anki versions" ticked. Images and sounds are not imported, and imported cards start as new.</p><input type="file" accept=".txt,.csv,.tsv,.apkg,.colpkg" onchange="cdImport(this)"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="cdExport()">Export all cards for Anki</button>${cdk.deck!=="All"?`<button class="btn d" onclick="cdDelDeck()">Delete this deck</button>`:""}</div></div>
+<div class="card"><h2>All cards (${list.length})</h2><input placeholder="Search" value="${esc(cdk.q)}" oninput="cdk.q=this.value;clearTimeout(cdk.t);cdk.t=setTimeout(()=>{rCards();const i=document.querySelector('#v-cards input[placeholder=Search]');i.focus();i.setSelectionRange(99,99)},300)">${list.slice(0,100).map(x=>`<div class="trk"><div style="min-width:0"><b>${esc(x.deck)}</b><div class="sm">${esc(cleanHtml(x.f).replace(/<[^>]*>/g," ")).slice(0,120)}</div></div><button class="btn s" onclick="cdDelOne('${x.id}')">Delete</button></div>`).join("")}</div>`}
+document.addEventListener("keydown",e=>{if(view!=="cards"||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key===" "){e.preventDefault();if(cdQueue().q[0])cdShow()}else if("1234".includes(e.key)&&e.key)cdRate(+e.key)});
+{const s=document.createElement("style");s.textContent=".fcface{font-size:1.25rem;text-align:center;padding:18px 8px;overflow-wrap:anywhere}.fcrate{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px;margin-top:10px}.fcrate .btn{justify-content:center;text-align:center}";document.head.appendChild(s)}
 /* ---- cloud backup in Firestore: uses the Firebase login, so there is nothing to reconnect ---- */
 let FS=null,fdb=null;const PART=250000;
 async function fsReady(){if(fdb)return;FS=await import(FB_URL+"firestore-lite.js");fdb=FS.getFirestore(auth.app)}
