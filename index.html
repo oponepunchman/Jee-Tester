@@ -1192,39 +1192,44 @@
         margin: 4px 0 8px;
       }
       .cth {
-        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
       }
       .cth img {
         display: block;
         height: 70px;
+        max-width: 160px;
+        object-fit: contain;
         border: 1px solid var(--bd);
         border-radius: 8px;
       }
-      .cth button {
-        position: absolute;
-        top: -6px;
-        right: -6px;
-        padding: 0 7px;
-        border-radius: 50%;
+      .cthb {
+        display: flex;
+        gap: 4px;
+      }
+      .cthb button {
+        padding: 0 8px;
       }
 
       /* flashcard animations */
       .fcscene {
-        perspective: 1200px;
         margin: 10px 0;
       }
       .fcflip {
-        display: grid;
-        transform-style: preserve-3d;
-        transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition: transform 0.15s ease-in;
       }
-      .fcflip.flip {
-        transform: rotateY(180deg);
+      .fcflip.turn {
+        transform: scaleX(0.02);
+      }
+      .fcflip:not(.flip) .fcback {
+        display: none;
+      }
+      .fcflip.flip .fcfront {
+        display: none;
       }
       .fcside {
-        grid-area: 1 / 1;
-        backface-visibility: hidden;
-        -webkit-backface-visibility: hidden;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -1234,9 +1239,6 @@
         border-radius: 16px;
         background: var(--sf2);
         box-shadow: var(--sh);
-      }
-      .fcback {
-        transform: rotateY(180deg);
       }
       .fcscene.in {
         animation: fcIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -6809,20 +6811,31 @@ If you believe the official answer is wrong, add a final section "Note on the an
       }
 
       function cdShow() {
-        cdk.show = true;
+        if (cdk.show || cdk.flipping) return;
         const f = $("fc-flip"),
           r = $("fc-rate"),
           c = cdQueue().q[0];
-        if (f && r && c) {
-          // flip the card in place so the 3D animation plays
-          f.classList.add("flip");
+        if (!f || !r || !c) {
+          cdk.show = true;
+          rCards();
+          return;
+        }
+        const done = () => {
+          cdk.show = true;
+          cdk.flipping = 0;
+          f.classList.add("flip"); // show the back
+          f.classList.remove("turn");
           r.innerHTML = rateHtml(c);
-        } else rCards();
+        };
+        if (reduceMotion()) return done();
+        cdk.flipping = 1;
+        f.classList.add("turn"); // squash the card to a line, swap the face, then open it again
+        setTimeout(done, 150);
       }
 
       function cdRate(g) {
         const c = cdQueue().q[0];
-        if (!c || !cdk.show || cdk.busy) return;
+        if (!c || !cdk.show || (cdk.busy && Date.now() - cdk.busy < 800)) return; // the lock can never get stuck
         const apply = () => {
           cdk.undo = { id: c.id, p: { ...c }, g };
           const ahead = c.due > Date.now();
@@ -6840,7 +6853,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
         const sc = $("fc-scene");
         if (sc && !reduceMotion()) {
           // slide the old card away, then show the next one
-          cdk.busy = 1;
+          cdk.busy = Date.now();
           sc.classList.add(g === 1 ? "outL" : "outR");
           setTimeout(apply, 220);
         } else apply();
@@ -6913,16 +6926,18 @@ If you believe the official answer is wrong, add a final section "Note on the an
         const list = L.filter(
           (x) =>
             inDeck(x, cdk.deck) &&
+            (!cdk.missing || hasPlaceholder(x.f) || hasPlaceholder(x.b)) &&
             (!cdk.q || (plain(x.f) + plain(x.b) + x.deck + x.tags).toLowerCase().includes(cdk.q.toLowerCase())),
         );
         const nxt = L.filter((x) => x.rp && x.due > now).sort((a, b) => a.due - b.due)[0];
         const today = (cdLog()[dk()] || { n: 0 }).n,
           flagged = L.filter((x) => x.flag).length;
+        const miss = L.filter((x) => hasPlaceholder(x.f) || hasPlaceholder(x.b)).length;
 
         const study = c
-          ? `<div class="fcmeta"><span class="sm mu">${esc(c.deck.replace(/::/g, " › "))}</span><span class="fcact"><button class="btn s" onclick="cdFlag()">${c.flag ? "★ Flagged" : "☆ Flag"}</button><button class="btn s" onclick="cdEdit()">Edit</button></span></div>
+          ? `<div class="fcmeta"><span class="sm mu">${esc(c.deck.replace(/::/g, " › "))}</span>${hasPlaceholder(c.f) || hasPlaceholder(c.b) ? `<span class="bdg a">picture missing: tap Edit</span>` : ""}<span class="fcact"><button class="btn s" onclick="cdFlag()">${c.flag ? "★ Flagged" : "☆ Flag"}</button><button class="btn s" onclick="cdEdit()">Edit</button></span></div>
        <div class="fcscene ${cdk.enter ? "in" : ""}" id="fc-scene"><div class="fcflip ${cdk.show ? "flip" : ""}" id="fc-flip">
-         <div class="fcside"><div class="fcface">${cleanHtml(c.f)}</div></div>
+         <div class="fcside fcfront"><div class="fcface">${cleanHtml(c.f)}</div></div>
          <div class="fcside fcback"><div class="fcface">${cleanHtml(c.b)}</div>${c.tags ? `<div class="sm mu" style="text-align:center">${esc(c.tags)}</div>` : ""}</div>
        </div></div>
        <div class="fcrate" id="fc-rate">${rateHtml(c)}</div>
@@ -6951,7 +6966,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
 ${statCard()}${deckCard()}
 <div class="card"><h2>Add a card</h2><input id="cf-d" placeholder="Deck (use :: for sub-decks)" value="${cdk.deck === "All" ? "" : esc(cdk.deck)}"><textarea id="cf-f" rows="2" placeholder="Front" onfocus="cdk.side='f'"></textarea>${imgBox("a", "f")}<textarea id="cf-b" rows="2" placeholder="Back" onfocus="cdk.side='b'"></textarea>${imgBox("a", "b")}<button class="btn p" onclick="cdAddCard()">Add card</button></div>
 <div class="card"><h2>Anki import and export</h2><p class="mu">AnkiWeb has no public sync for websites, so use files. In Anki, choose Export. Notes in Plain Text (.txt) works best. A deck package (.apkg) needs "Support older Anki versions" ticked. Images inside a deck package (.apkg) are imported and shrunk to fit. Sounds are not, and imported cards start as new.</p><input type="file" accept=".txt,.csv,.tsv,.apkg,.colpkg" onchange="cdImport(this)"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="cdExport()">Export all cards for Anki</button>${cdk.deck !== "All" ? `<button class="btn d" onclick="cdDelDeck()">Delete this deck</button>` : ""}</div></div>
-<div class="card"><h2>All cards (${list.length})</h2><input placeholder="Search" value="${esc(cdk.q)}" oninput="cdk.q=this.value;clearTimeout(cdk.t);cdk.t=setTimeout(()=>{rCards();const i=document.querySelector('#v-cards input[placeholder=Search]');i.focus();i.setSelectionRange(99,99)},300)">${list
+<div class="card"><h2>All cards (${list.length})</h2>${miss || cdk.missing ? `<button class="pill ${cdk.missing ? "on" : ""}" onclick="cdk.missing=!cdk.missing;rCards()">Missing pictures<small>${miss}</small></button>` : ""}<input placeholder="Search" value="${esc(cdk.q)}" oninput="cdk.q=this.value;clearTimeout(cdk.t);cdk.t=setTimeout(()=>{rCards();const i=document.querySelector('#v-cards input[placeholder=Search]');i.focus();i.setSelectionRange(99,99)},300)">${list
           .slice(0, 100)
           .map(
             (x) =>
@@ -7066,7 +7081,7 @@ ${ccCard()}`;
         cdk.im[ctx][side]
           .map(
             (u, i) =>
-              `<span class="cth"><img src="${u}" alt=""><button class="btn s" onclick="cdImgDel('${ctx}','${side}',${i})" aria-label="Remove image">×</button></span>`,
+              `<span class="cth"><img src="${u}" alt=""><span class="cthb"><button class="btn s" onclick="cdImgRotate('${ctx}','${side}',${i},-1)" aria-label="Rotate left" title="Rotate left">↶</button><button class="btn s" onclick="cdImgRotate('${ctx}','${side}',${i},1)" aria-label="Rotate right" title="Rotate right">↷</button><button class="btn s" onclick="cdImgDel('${ctx}','${side}',${i})" aria-label="Remove image" title="Remove">×</button></span></span>`,
           )
           .join("");
       const imgBox = (ctx, side) =>
@@ -7079,6 +7094,28 @@ ${ccCard()}`;
             if (el) el.innerHTML = thumbs(ctx, side);
           }),
         );
+      }
+      function cdImgRotate(ctx, side, i, dir) {
+        // dir: 1 = clockwise, -1 = anticlockwise
+        const arr = cdk.im[ctx][side],
+          im = new Image();
+        im.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = im.height;
+          c.height = im.width;
+          const g = c.getContext("2d");
+          g.fillStyle = "#fff";
+          g.fillRect(0, 0, c.width, c.height);
+          g.translate(c.width / 2, c.height / 2);
+          g.rotate((dir * Math.PI) / 2);
+          g.drawImage(im, -im.width / 2, -im.height / 2);
+          let d = c.toDataURL("image/webp", 0.85);
+          if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/jpeg", 0.88);
+          arr[i] = d;
+          cdImgRender();
+        };
+        im.onerror = () => toast("Could not rotate this image");
+        im.src = arr[i];
       }
       function cdImgDel(ctx, side, i) {
         cdk.im[ctx][side].splice(i, 1);
