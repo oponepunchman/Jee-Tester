@@ -6420,7 +6420,10 @@ If you believe the official answer is wrong, add a final section "Note on the an
               if (a.name !== "src" && a.name !== "alt") e.removeAttribute(a.name);
             });
             e.setAttribute("class", "cimg");
-          } else e.replaceWith("[image]");
+          } else {
+            const nm = /^data:/i.test(u) ? "" : u.split(/[?#]/)[0].split("/").pop().slice(0, 60);
+            e.replaceWith(nm ? `[image: ${nm}]` : "[image]");
+          }
         });
         t.content
           .querySelectorAll("script,style,iframe,object,embed,link,meta,form,audio,video,source,base,svg")
@@ -6450,21 +6453,6 @@ If you believe the official answer is wrong, add a final section "Note on the an
         ns: "",
         t: Date.now(),
       });
-      function addCards(list) {
-        const have = new Set(live().map((c) => c.deck + "|" + c.f + "|" + c.b));
-        let n = 0;
-        list.forEach(([d, f, b, t]) => {
-          if (!f || !b) return;
-          const c = mkCard(d, f, b, t),
-            k = c.deck + "|" + c.f + "|" + c.b;
-          if (have.has(k)) return;
-          have.add(k);
-          cards[c.id] = c;
-          n++;
-        });
-        if (n) cardsSave();
-        return n;
-      }
       const dayStart = (ms) => {
         const d = new Date(ms);
         d.setHours(0, 0, 0, 0);
@@ -6738,7 +6726,9 @@ If you believe the official answer is wrong, add a final section "Note on the an
             n = addCards(list);
           cdk.deck = "All";
           rCards();
-          toast(`${n} card(s) added, ${list.length - n} skipped as duplicates`);
+          toast(
+            `${n} added, ${cdk.imgUpdated || 0} updated with pictures, ${list.length - n - (cdk.imgUpdated || 0)} skipped as duplicates`,
+          );
         } catch (e) {
           toast(e.message);
         }
@@ -7193,31 +7183,83 @@ ${ccCard()}`;
         } catch {}
         const idOf = {};
         for (const k in media) idOf[media[k]] = k;
-        const re = /<img\b[^>]*?\bsrc=(["']?)([^"'\s>]+)\1[^>]*>/gi,
+        const re = /<img\b[^>]*?\bsrc=(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi,
           safe = (n) => {
             try {
               return decodeURIComponent(n);
             } catch {
               return n;
             }
-          };
+          },
+          ent = (n) =>
+            n
+              .replace(/&amp;/g, "&")
+              .replace(/&quot;/g, '"')
+              .replace(/&#0?39;/g, "'")
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">");
         const names = new Set();
         out.forEach((r) =>
           [r[1], r[2]].forEach((h) => {
-            for (const m of String(h).matchAll(re)) names.add(m[2]);
+            for (const m of String(h).matchAll(re)) names.add(m[1] ?? m[2] ?? m[3]);
           }),
         );
         const url = {};
         for (const n of names) {
-          const key = idOf[n] ?? idOf[safe(n)],
+          const key = idOf[n] ?? idOf[safe(n)] ?? idOf[ent(n)] ?? idOf[safe(ent(n))],
             f = key !== undefined && z.file(key);
           if (f) url[n] = await imgToData(await f.async("blob"));
         }
-        const swap = (h) => String(h).replace(re, (m, q, n) => (url[n] ? `<img src="${url[n]}" alt="">` : "[image]"));
+        const swap = (h) =>
+          String(h).replace(re, (m, a, b2, c3) => {
+            const n = a ?? b2 ?? c3;
+            return url[n] ? `<img src="${url[n]}" alt="">` : `[image: ${safe(ent(n)).slice(0, 60)}]`;
+          });
         out.forEach((r) => {
           r[1] = swap(r[1]);
           r[2] = swap(r[2]);
         });
+      }
+
+      /* a placeholder such as [image] or [image: name.jpg] means the picture was lost on an earlier import */
+      const hasPlaceholder = (h) => /\[image(?:: [^\]]*)?\]/i.test(h || "");
+      const hasPic = (h) => /<img\b/i.test(h || "");
+      const imgKey = (h) =>
+        String(h ?? "")
+          .replace(/<img\b[^>]*>|\[image(?:: [^\]]*)?\]/gi, "[image]")
+          .replace(/\s+/g, " ")
+          .trim();
+
+      function addCards(list) {
+        const exact = new Set(live().map((c) => c.deck + "|" + c.f + "|" + c.b));
+        const waiting = new Map(); // cards that still show a placeholder
+        live()
+          .filter((c) => hasPlaceholder(c.f) || hasPlaceholder(c.b))
+          .forEach((c) => waiting.set(c.deck + "|" + imgKey(c.f) + "|" + imgKey(c.b), c));
+        let n = 0,
+          upd = 0;
+        list.forEach(([d, f, b, t]) => {
+          if (!f || !b) return;
+          const c = mkCard(d, f, b, t),
+            ek = c.deck + "|" + c.f + "|" + c.b;
+          if (exact.has(ek)) return; // exact duplicate
+          const nk = c.deck + "|" + imgKey(c.f) + "|" + imgKey(c.b),
+            old = waiting.get(nk);
+          if (old && (hasPic(c.f) || hasPic(c.b))) {
+            // same card, now with its picture: keep the study progress
+            Object.assign(old, { f: c.f, b: c.b, t: Date.now() });
+            waiting.delete(nk);
+            exact.add(ek);
+            upd++;
+            return;
+          }
+          exact.add(ek);
+          cards[c.id] = c;
+          n++;
+        });
+        if (n || upd) cardsSave();
+        cdk.imgUpdated = upd;
+        return n;
       }
 
       document.addEventListener("keydown", (e) => {
