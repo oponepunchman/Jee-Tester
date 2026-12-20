@@ -2213,8 +2213,19 @@
         qst[q.id] = { r: status, t: Date.now() };
         if (!batch) putMeta(LS_QS, qst);
       }
+      /* A bare "<" in maths such as $r<R$ is read by the browser as the start of a tag and swallows the rest of the text.
+         Escape every "<" that does not begin a real HTML/SVG tag. */
+      const HTML_TAGS =
+        "a|b|i|u|s|em|strong|sub|sup|br|hr|p|span|div|img|ul|ol|li|table|thead|tbody|tr|td|th|code|pre|small|big|center|font|h[1-6]|svg|g|path|line|rect|circle|ellipse|polygon|polyline|text|tspan|defs|marker|use|title|desc|style|clipPath|mask|pattern|linearGradient|radialGradient|stop";
+      const LT_RE = new RegExp("<(?!/?(?:" + HTML_TAGS + ")(?=[\\s/>])|!--)", "gi");
+      const lt = (h) => (typeof h === "string" && h.indexOf("<") > -1 ? h.replace(LT_RE, "&lt;") : h);
       function solHtml(q) {
-        const s = q.solution;
+        const s = q.solution && {
+          ...q.solution,
+          formula: lt(q.solution.formula),
+          steps: Array.isArray(q.solution.steps) ? q.solution.steps.map(lt) : q.solution.steps,
+          whyOthersWrong: lt(q.solution.whyOthersWrong),
+        };
         if (!s)
           return `<div class="sol"><b>Official answer: ${esc(fmtAns(q))}</b><p class="mu">No detailed solution is available for this question.</p></div>`;
         return `<div class="sol"><b>Official answer: ${esc(fmtAns(q))}</b>${s.formula && s.formula !== "—" ? `<p><b>Key concept:</b> ${s.formula}</p>` : ""}${s.steps && s.steps.length ? `<b>Step-by-step</b><ol>${s.steps.map((x) => `<li>${x}</li>`).join("")}</ol>` : ""}${s.whyOthersWrong ? `<p class="mu"><b>Note:</b> ${s.whyOthersWrong}</p>` : ""}${s.videoUrl ? `<p><a href="${esc(s.videoUrl)}" target="_blank" rel="noopener">Watch video solution</a></p>` : ""}</div>`;
@@ -2226,7 +2237,7 @@
             ? `<div style="margin:10px 0">${fixSvg(q.diagramSvg)}</div>`
             : "";
       const needsFig = (q) => !!(q.needsDiagram && !q.diagramSvg && !figs[q.id]);
-      const qBody = (q) => `<div class="stem">${q.text}${figHtml(q)}${q.text2 || ""}</div>`;
+      const qBody = (q) => `<div class="stem">${lt(q.text)}${figHtml(q)}${lt(q.text2 || "")}</div>`;
       const figWarn = (q) =>
         needsFig(q)
           ? `<div class="sol" style="border-color:var(--am)"><b>Figure missing.</b> ${q.diagramNote ? esc(q.diagramNote) + " " : ""}<button class="btn s" onclick="openFig(${jq(q.id)})">Add the original figure</button></div>`
@@ -2570,7 +2581,7 @@
               .slice(0, B.n)
               .map((q, i) => {
                 const s = qst[q.id];
-                return `<div style="border-top:1px solid var(--bd);padding:12px 0;display:flex;gap:12px"><span class="qn" style="min-width:38px;height:38px;font-size:15px;flex:none">${i + 1}</span><div style="flex:1;min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"><span class="bdg b">${esc(q.subject)} › ${esc(q.chapter)}</span><span class="bdg">${typeName(q.type)}</span><span class="bdg">${esc(q.difficulty || "")}</span><span class="sm mu">${esc(q.origNum)} &bull; ${q.year} ${esc(q.shift || "")}</span>${needsFig(q) ? `<span class="bdg a">Diagram needed</span>` : ""}${notes[q.id] && notes[q.id].star ? `<span class="bdg a">★</span>` : ""}${s ? `<span class="bdg ${s.r === "correct" ? "g" : "r"}">${s.r}</span>` : ""}</div><div>${q.text}${q.text2 || ""}</div>${notes[q.id] && notes[q.id].note ? `<div class="sm" style="margin-top:6px;border-left:3px solid var(--am);padding:2px 8px"><b>Note:</b> ${esc(notes[q.id].note)}</div>` : ""}${B.open.has(q.id) ? solHtml(q) : ""}${
+                return `<div style="border-top:1px solid var(--bd);padding:12px 0;display:flex;gap:12px"><span class="qn" style="min-width:38px;height:38px;font-size:15px;flex:none">${i + 1}</span><div style="flex:1;min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px"><span class="bdg b">${esc(q.subject)} › ${esc(q.chapter)}</span><span class="bdg">${typeName(q.type)}</span><span class="bdg">${esc(q.difficulty || "")}</span><span class="sm mu">${esc(q.origNum)} &bull; ${q.year} ${esc(q.shift || "")}</span>${needsFig(q) ? `<span class="bdg a">Diagram needed</span>` : ""}${notes[q.id] && notes[q.id].star ? `<span class="bdg a">★</span>` : ""}${s ? `<span class="bdg ${s.r === "correct" ? "g" : "r"}">${s.r}</span>` : ""}</div><div>${lt(q.text)}${lt(q.text2 || "")}</div>${notes[q.id] && notes[q.id].note ? `<div class="sm" style="margin-top:6px;border-left:3px solid var(--am);padding:2px 8px"><b>Note:</b> ${esc(notes[q.id].note)}</div>` : ""}${B.open.has(q.id) ? solHtml(q) : ""}${
                   B.open.has("ai:" + q.id)
                     ? savedFor(q.id)
                         .map(
@@ -2778,7 +2789,7 @@
               .map((o, i) => {
                 const sel = q.type === "multi" ? Array.isArray(r) && r.includes(L[i]) : r === L[i],
                   isC = q.type === "multi" ? q.answer.includes(L[i]) : q.answer === L[i];
-                return `<div class="opt ${ch ? (isC ? "ok" : sel ? "no" : "") + " lk" : sel ? "sel" : ""}" onclick="pick('${L[i]}')"><span class="ok-k">(${L[i]})</span><div style="flex:1">${o}</div></div>`;
+                return `<div class="opt ${ch ? (isC ? "ok" : sel ? "no" : "") + " lk" : sel ? "sel" : ""}" onclick="pick('${L[i]}')"><span class="ok-k">(${L[i]})</span><div style="flex:1">${lt(o)}</div></div>`;
               })
               .join("");
         else
