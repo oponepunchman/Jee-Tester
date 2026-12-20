@@ -1576,6 +1576,7 @@
         chap: "",
         custom: new Set(),
         topics: new Set(),
+        years: new Set(),
         filt: "all",
         timer: "up",
         shuffle: false,
@@ -2352,7 +2353,7 @@
         const list = scopeQs();
         const sel = (id, key, opts) =>
           `<div><label class="sm mu">${id}</label><select onchange="P.${key}=this.value">${opts.map(([v, l]) => `<option value="${v}" ${P[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
-        h += `${filtRow()}</div><div class="card"><h2>Session settings</h2><div class="fl">${sel(
+        h += `${yearRow()}${filtRow()}</div><div class="card"><h2>Session settings</h2><div class="fl">${sel(
           "Session type",
           "kind",
           [
@@ -2403,6 +2404,24 @@
         P.custom.has(k) ? P.custom.delete(k) : P.custom.add(k);
         rPractice();
       }
+      function togYear(y) {
+        P.years.has(y) ? P.years.delete(y) : P.years.add(y);
+        rPractice();
+      }
+      function yearRow() {
+        const raw = rawQs().filter((q) => fOk(q, P.filt)),
+          cnt = new Map();
+        raw.forEach((q) => {
+          const y = Number(q.year);
+          if (y) cnt.set(y, (cnt.get(y) || 0) + 1);
+        });
+        P.years.forEach((y) => {
+          if (!cnt.has(y)) cnt.set(y, 0);
+        });
+        const ys = [...cnt.keys()].sort((a, b) => b - a);
+        if (!ys.length) return "";
+        return `<h3 style="margin-top:16px">Which years? <span class="sm mu">(select one or more; none selected = all years)</span></h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill ${P.years.size ? "" : "on"}" onclick="P.years.clear();rPractice()">All years<small>${raw.length}</small></button>${ys.map((y) => `<button class="pill ${P.years.has(y) ? "on" : ""}" onclick="togYear(${y})">${y}<small>${cnt.get(y)}</small></button>`).join("")}</div>`;
+      }
       const FILT = {
         all: "All questions",
         wrong: "Previously wrong",
@@ -2443,6 +2462,9 @@
         start(l, "practice", FILT[k]);
       }
       function baseQs() {
+        return P.years.size ? rawQs().filter((q) => P.years.has(Number(q.year))) : rawQs();
+      }
+      function rawQs() {
         if (P.mode === "full") return bank;
         if (P.mode === "subject") return P.subj ? bank.filter((q) => q.subject === P.subj) : [];
         if (P.mode === "chapter")
@@ -2468,7 +2490,13 @@
                 ? "The bank is empty."
                 : "Select a subject / chapter first.",
           );
-        start(l, P.kind, scopeTitle() + (P.filt === "all" ? "" : " — " + FILT[P.filt]));
+        start(
+          l,
+          P.kind,
+          scopeTitle() +
+            (P.years.size ? ` [${[...P.years].sort((a, b) => a - b).join(", ")}]` : "") +
+            (P.filt === "all" ? "" : " — " + FILT[P.filt]),
+        );
       }
       function startChapter(s, c) {
         P.mode = "chapter";
