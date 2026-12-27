@@ -471,7 +471,7 @@
         font-size: 16px;
         margin: 14px 0;
       }
-      .stem svg {
+      .stem svg:not(.katex svg) {
         max-width: 100%;
         height: auto;
       }
@@ -715,7 +715,7 @@
         background: #fff;
         border: 1px solid var(--bd);
       }
-      [data-theme="dark"] .stem svg {
+      [data-theme="dark"] .stem svg:not(.katex svg) {
         color: #000;
         filter: invert(0.92) hue-rotate(180deg);
       } /* diagrams stay readable in dark mode */
