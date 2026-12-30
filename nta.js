@@ -27,6 +27,7 @@ css.textContent = `
 #nta .s3,#nta .s4{background:#7a52a8;color:#fff;border:0;border-radius:50%}
 #nta .s4{box-shadow:inset -8px -8px 0 #2eaa0c}
 #nta .cur{outline:2px solid #111}
+#nta .cur.s1,#nta .cur.s2{outline:0;transform:scale(1.1)}
 #nta .opt2{display:flex;gap:14px;align-items:center;padding:14px;cursor:pointer}
 #nta .opt2 input{width:22px;height:22px;pointer-events:none;flex:none}
 #nta .pad{display:grid;grid-template-columns:repeat(3,80px);gap:8px;background:#eee;padding:10px;width:max-content;margin-top:10px}
@@ -42,7 +43,43 @@ css.textContent = `
 #nzoom>*{margin:auto;background:#fff;padding:12px;width:94vw!important;height:auto!important;max-width:none!important;max-height:none!important}
 #nzoom.big>*{width:220vw!important;cursor:zoom-out}
 @media(max-width:800px){#nta .pal{position:absolute;right:0;top:0;bottom:0;z-index:3;width:270px}}`;
+css.textContent += `
+#nta.modern{--sf:inherit;--sf2:inherit;--bd:inherit;--tx:inherit;--mu:inherit;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}
+#nta.modern .bar1,#nta.modern .foot{background:var(--sf);border-color:var(--bd)}
+#nta.modern .tabs2{background:var(--sf2);gap:6px;padding:6px 10px}
+#nta.modern button{background:var(--sf);color:var(--tx);border-color:var(--bd);border-radius:10px}
+#nta.modern button.blue{background:var(--pr);border-color:var(--pr);color:#fff}
+#nta.modern button.grn{background:#15803d;border-color:#15803d;color:#fff}
+#nta.modern button.pur{background:#6d28d9;border-color:#6d28d9;color:#fff}
+#nta.modern .tabs2 button{border-radius:99px}
+#nta.modern .info{background:none;color:var(--mu);padding:0 0 10px;border-bottom:1px solid var(--bd);font-size:13px}
+#nta.modern .opt2{border:1px solid var(--bd);background:var(--sf);border-radius:12px;margin:10px 0;max-width:760px}
+#nta.modern .opt2:has(:checked){border-color:var(--pr);box-shadow:0 0 0 1px var(--pr)}
+#nta.modern .pal,#nta.modern .leg,#nta.modern .cover{background:var(--sf);border-color:var(--bd)}
+#nta.modern .pal h4{background:none;color:var(--tx)}
+#nta.modern .sec{background:none;border-radius:0}
+#nta.modern .pad{background:none;padding-left:0}
+#nta.modern .numbox{border-color:var(--bd);background:var(--sf)}
+#nta.modern .q{clip-path:none;border-radius:10px;box-shadow:none;transform:none}
+#nta.modern .q.s0{background:var(--sf2)}
+#nta.modern .q.s1{background:#c2410c;color:#fff}
+#nta.modern .q.s2{background:#15803d;color:#fff}
+#nta.modern .q.s3,#nta.modern .q.s4{background:#6d28d9;color:#fff}
+#nta.modern .q.s4{border-bottom:6px solid #22c55e}
+#nta.modern .q.cur{outline:2px solid var(--tx);outline-offset:2px}`;
 document.head.append(css);
+
+/* ---- exam screen style (chosen in Settings) ---- */
+const ntaStyle = () => lsGet("jee_nta_style") || "nta";
+function ntaSetStyle(v) {
+  lsSet("jee_nta_style", v);
+  show("settings");
+}
+const baseSettings = rSettings;
+rSettings = function () {
+  baseSettings();
+  $("v-settings").insertAdjacentHTML("afterbegin", `<div class="card"><h2>Exam screen style</h2><p class="sm mu">For JEE Main papers and mock tests. Timer, marking and screen lock work the same in both.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${[["nta", "NTA classic"], ["modern", "Modern"]].map(([v, l]) => `<button class="pill ${ntaStyle() === v ? "on" : ""}" aria-pressed="${ntaStyle() === v}" onclick="ntaSetStyle('${v}')">${l}</button>`).join("")}</div></div>`);
+};
 
 /* ---- paper list tab ---- */
 function ntaPapers() {
@@ -95,6 +132,7 @@ function ntaRemoveAll() {
 function ntaRoot() {
   let e = $("nta");
   if (!e) { e = document.createElement("div"); e.id = "nta"; document.body.append(e); }
+  e.className = ntaStyle() === "modern" ? "modern" : "";
   return e;
 }
 const canFS = () => !!document.documentElement.requestFullscreen;
