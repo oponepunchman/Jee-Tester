@@ -66,8 +66,39 @@ css.textContent += `
 #nta.modern .q.s2{background:#15803d;color:#fff}
 #nta.modern .q.s3,#nta.modern .q.s4{background:#6d28d9;color:#fff}
 #nta.modern .q.s4{border-bottom:6px solid #22c55e}
-#nta.modern .q.cur{outline:2px solid var(--tx);outline-offset:2px}`;
-document.head.append(css);
+#nta.modern .q.cur{outline:2px solid var(--tx);outline-offset:2px}
+#nta .prog{display:none}
+#nta.modern .prog{display:block;height:4px;background:var(--bd);flex:none}
+#nta.modern .prog i{display:block;height:100%;background:var(--pr)}
+#nta.modern #ntime{padding:8px 16px;border:1px solid var(--bd);border-radius:99px;font-variant-numeric:tabular-nums}
+#nta.modern #ntime.low{background:#b91c1c;border-color:#b91c1c;color:#fff}
+#nta.modern .scr{padding:24px max(24px,calc((100% - 820px)/2));font-size:17px;line-height:1.7}
+#nta.modern .scr{counter-reset:opt}
+#nta.modern .opt2{counter-increment:opt;padding:14px 16px}
+#nta.modern .opt2 input{display:none}
+#nta.modern .opt2::before{content:counter(opt,upper-alpha);width:34px;height:34px;flex:none;border-radius:8px;border:1px solid var(--bd);display:grid;place-items:center;font-weight:700;font-size:14px}
+#nta.modern .opt2:hover{border-color:var(--pr)}
+#nta.modern .opt2:has(:checked)::before{background:var(--pr);border-color:var(--pr);color:#fff}`;
+css.textContent += `
+#nta .tog{position:absolute;right:310px;top:45%;z-index:4;padding:14px 7px!important;background:#333;color:#fff;border-radius:6px 0 0 6px}
+#nta .tog.shut{right:0}
+#nta .rules{line-height:1.7}
+#nta .sym{display:inline-block;width:40px;height:40px;cursor:default}
+#nta .ifoot{align-items:center}#nta .ifoot select{padding:8px;margin-bottom:8px;width:220px}
+#nta .wide{display:block;width:100%;margin:14px 0;padding:14px}
+#nta:not(.modern){font-family:"Plus Jakarta Sans",Arial,sans-serif}
+#nta:not(.modern) .s0{background:linear-gradient(#f4f4f4,#bbb);border-color:#aaa}
+#nta:not(.modern) .s1{background:linear-gradient(#ee6b3c,#a92a08)}
+#nta:not(.modern) .s2{background:linear-gradient(#3cc414,#218506)}
+#nta:not(.modern) .opt2{gap:22px;padding:18px 24px;font-size:17px}
+#nta:not(.modern) .opt2 input{appearance:none;width:34px;height:34px;margin:0;border:2px solid #bbb;border-radius:50%;background:#fff}
+#nta:not(.modern) .opt2 input:checked{border-color:#2d70b6;box-shadow:inset 0 0 0 6px #fff;background:#2d70b6}
+#nta:not(.modern) .ifoot .blue,#nta:not(.modern) .foot>.blue{border-radius:99px;padding:12px 28px}
+@media(max-width:800px){#nta .tog{right:270px}#nta .tog.shut{right:0}}`;
+const font = document.createElement("link");
+font.rel = "stylesheet";
+font.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap";
+document.head.append(css, font);
 
 /* ---- exam screen style (chosen in Settings) ---- */
 const ntaStyle = () => lsGet("jee_nta_style") || "nta";
@@ -167,18 +198,23 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 document.addEventListener("visibilitychange", () => { if (document.hidden && !$("nlock")) ntaViolation(); });
 
 /* ---- instructions ---- */
-const NS_RULES = `<h3>General instructions</h3><ol style="line-height:1.9">
-<li>Duration is <b>180 minutes</b>. The paper has <b>75 questions</b>.</li>
-<li>The countdown timer is at the top right. At zero the examination is submitted by itself.</li>
-<li>Mathematics, Physics and Chemistry each have Section I (20 MCQs) and Section II (5 numerical value questions).</li>
-<li>Marking: +4 correct, −1 wrong, 0 unanswered.</li>
-<li>Palette: grey = not visited, orange = not answered, green = answered, purple = marked for review. Purple with green = answered and marked, which <b>is evaluated</b>.</li>
-<li>Your answer is saved only by <b>Save &amp; Next</b> or a <b>Mark for Review</b> button. Clicking a palette number does not save it.</li>
-<li>The keyboard is disabled. Use the on-screen keypad for numerical answers.</li>
-<li>Leaving full screen or switching tabs locks the screen and is recorded.</li></ol>`;
+const nsSym = (c, t) => `<p><span class="q sym ${c}"></span><br>${t}</p>`;
+const NS_RULES = `<div class="rules"><p><b>Please read the instructions carefully</b></p><p><b>General Instructions:</b></p>
+<p>1. Total duration of JEE Main Paper is <b>180 min</b>. It contains <b>75 questions</b>.</p>
+<p>2. The countdown timer at the top right shows your remaining time. When it reaches zero, the examination ends by itself. You do not need to submit it.</p>
+<p>3. There are 3 subjects (Mathematics, Physics and Chemistry), each with 2 sections:<br>(a) Section I has <b>20</b> Multiple-Choice Questions.<br>(b) Section II has <b>5</b> Numerical Value questions.<br>Every question carries +4 if correct, −1 if wrong and 0 if unanswered.</p>
+<p>4. The Question Palette on the right shows the status of each question:</p>
+${nsSym("s0", "You have not visited the question yet.")}${nsSym("s1", "You have not answered the question.")}${nsSym("s2", "You have answered the question.")}${nsSym("s3", "You have NOT answered the question, but have marked it for review.")}${nsSym("s4", "Answered and Marked for Review. It will be considered for evaluation.")}
+<p>5. Use the &gt; arrow beside the palette to collapse it, and &lt; to show it again.</p>
+<p>6. Use ↓ and ↑ to go to the bottom or top of the question.</p>
+<p>7. A palette number opens that question directly. It does <b>NOT</b> save your answer to the current question.</p>
+<p>8. <b>Save &amp; Next</b> saves your answer. <b>Mark for Review &amp; Next</b> saves it, marks it and moves on.</p>
+<p>9. To choose an option, click its button. Click it again or use Clear Response to deselect it. For numerical questions use the on-screen keypad.</p>
+<p>10. Section names are on the top bar. Save &amp; Next on the last question of a section takes you to the next section. You can move between sections at any time.</p>
+<p>11. The keyboard is disabled. Leaving full screen or switching tabs locks the screen and is recorded.</p></div>`;
 function ntaIntro(i) {
   const p = i < 0 ? { key: "JEE Main Mock" } : ntaPapers()[i];
-  ntaRoot().innerHTML = `<div class="scr"><h2>${esc(p.key)}</h2>${NS_RULES}</div><div class="foot"><label><input type="checkbox" id="nagree" style="width:auto" onchange="$('ngo').disabled=!this.checked"> I have read and understood the instructions.</label><span><button onclick="$('nta').remove()">Cancel</button> <button class="blue" id="ngo" disabled onclick="ntaBegin(${i})">Proceed</button></span></div>`;
+  ntaRoot().innerHTML = `<div class="scr"><h3>Instructions:</h3><hr><h2>${esc(p.key)}</h2>${NS_RULES}</div><div class="foot ifoot"><div><select aria-label="Language"><option>ENGLISH</option></select><br><label><input type="checkbox" id="nagree" style="width:auto" onchange="$('ngo').disabled=!this.checked"> I have read and understood the instructions. I agree that if I don’t adhere to the exam guidelines, I will be disqualified</label></div><span><button onclick="$('nta').remove()">Cancel</button> <button class="blue" id="ngo" disabled onclick="ntaBegin(${i})">Proceed</button></span></div>`;
 }
 function ntaBegin(i) {
   const p = i < 0 ? { key: "JEE Main Mock" } : ntaPapers()[i];
@@ -201,7 +237,10 @@ function ntaTick() {
   if (d) { act.timeSpent[id] = (act.timeSpent[id] || 0) + d; NT.last += d * 1000; saveActSoon(); }
   act.remainingSec = Math.max(0, Math.ceil((act.endAt - Date.now()) / 1000));
   const e = $("ntime");
-  if (e) e.textContent = "Remaining Time " + fmt(act.remainingSec);
+  if (e) {
+    e.textContent = "Remaining Time " + fmt(act.remainingSec);
+    e.classList.toggle("low", act.remainingSec <= 300);
+  }
   if (!act.remainingSec) finalize(true);
 }
 function ntaExit() {
@@ -234,12 +273,13 @@ function ntaDraw() {
     : q.options.map((o, i) => `<div class="opt2" onclick="ntaOpt('${"ABCD"[i]}')"><input type="radio" tabindex="-1" ${NT.draft === "ABCD"[i] ? "checked" : ""}><div>${lt(o)}</div></div>`).join("");
   const old = $("nscr")?.dataset.q === q.id ? $("nscr").scrollTop : 0;
   ntaRoot().innerHTML = `<div class="bar1"><b>${esc(act.title)}</b><span style="display:flex;gap:14px;align-items:center"><b id="ntime">Remaining Time ${fmt(act.remainingSec)}</b><span style="font-size:28px">👤</span><span>Candidate</span></span></div>
+<div class="prog"><i style="width:${(100 * act.qIds.filter((id) => [2, 4].includes(act.statuses[id])).length) / act.qIds.length}%"></i></div>
 <div class="tabs2">${groups.map(([k, l]) => `<button class="${k === ntaSec(q) ? "blue" : ""}" onclick="ntaGo(${l[0][1]})">${k}</button>`).join("")}</div>
-<div class="body2"><div class="left"><div class="foot"><b>Question ${n}</b><span><button onclick="ntaCover('paper')">Question paper</button> <button onclick="ntaCover('rules')">Instructions</button> <button onclick="$('nscr').scrollTop=1e6">↓</button> <button onclick="$('nscr').scrollTop=0">↑</button> <button onclick="NT.hidePal=!NT.hidePal;ntaDraw()">${NT.hidePal ? "&lt;" : "&gt;"}</button></span></div>
-<div class="scr" id="nscr" data-q="${esc(q.id)}"><div class="info">${num ? "Numerical value question. Enter your answer with the on-screen keypad." : "Only one option is correct."}<br>Full marks: +4 &nbsp; Zero marks: 0 &nbsp; Negative marks: −1</div>${qBody(q)}${body}</div>
+<div class="body2"><div class="left"><div class="foot"><b>Question ${n}</b><span><button onclick="ntaCover('paper')">Question paper</button> <button onclick="ntaCover('rules')">Instructions</button> <button onclick="$('nscr').scrollTop=1e6">↓</button> <button onclick="$('nscr').scrollTop=0">↑</button></span></div>
+<div class="scr" id="nscr" data-q="${esc(q.id)}"><div class="info">This section contains <b>${num ? 5 : 20} questions</b>. ${num ? "The answer to each question is a <b>numerical value</b>. Enter it with the on-screen keypad." : "Each question has 4 options. <b>Only one option is correct</b>."} For each question, marks are awarded as follows:<br><i>Full Marks</i> : +4 if the correct answer is ${num ? "entered" : "selected"}.<br><i>Zero Marks</i> : 0 if the question is not answered.<br><i>Negative Marks</i> : −1 in all other cases.</div>${qBody(q)}${body}</div>
 <div class="foot"><span><button class="grn" onclick="ntaSave(0,1)">Save &amp; Next</button> <button onclick="ntaClear()">Clear Response</button> <button class="pur" onclick="ntaSave(1,0)">Save &amp; Mark for Review</button> <button class="pur" onclick="ntaSave(1,1)">Mark for Review &amp; Next</button></span></div>
 <div class="foot"><span><button ${act.idx ? "" : "disabled"} onclick="ntaGo(act.idx-1)">&lt;&lt; Back</button> <button ${act.idx < act.qIds.length - 1 ? "" : "disabled"} onclick="ntaGo(act.idx+1)">Next &gt;&gt;</button></span><button class="blue" onclick="ntaCover('submit')">Submit</button></div></div>
-${NT.hidePal ? "" : `<div class="pal"><div class="leg">${[[0,"Not Visited"],[1,"Not Answered"],[2,"Answered"],[3,"Marked for Review"],[4,"Answered & Marked for Review (will be evaluated)"]].map(([s,t])=>`<div><span class="q s${s}">${act.qIds.filter((id)=>(act.statuses[id]||0)===s).length}</span>${t}</div>`).join("")}</div><h4>Question Palette</h4>${groups.map(([k, l]) => `<button class="sec" data-k="${k}" onclick="NT.shut[this.dataset.k]=!NT.shut[this.dataset.k];ntaDraw()">${k}</button>${NT.shut[k] ? "" : `<div class="grid2">${l.map(([x, i], j) => `<button class="q s${act.statuses[x.id] || 0} ${i === act.idx ? "cur" : ""}" onclick="ntaGo(${i})">${j + 1}</button>`).join("")}</div>`}`).join("")}</div>`}</div>`;
+<button class="tog ${NT.hidePal ? "shut" : ""}" aria-label="Show or hide palette" onclick="NT.hidePal=!NT.hidePal;ntaDraw()">${NT.hidePal ? "&lt;" : "&gt;"}</button>${NT.hidePal ? "" : `<div class="pal"><div class="leg">${[[0,"Not Visited"],[1,"Not Answered"],[2,"Answered"],[3,"Marked for Review"],[4,"Answered & Marked for Review (will be evaluated)"]].map(([s,t])=>`<div><span class="q s${s}">${act.qIds.filter((id)=>(act.statuses[id]||0)===s).length}</span>${t}</div>`).join("")}</div><h4>Question Palette</h4>${groups.map(([k, l]) => `<button class="sec" data-k="${k}" onclick="NT.shut[this.dataset.k]=!NT.shut[this.dataset.k];ntaDraw()">${k}</button>${NT.shut[k] ? "" : `<div class="grid2">${l.map(([x, i], j) => `<button class="q s${act.statuses[x.id] || 0} ${i === act.idx ? "cur" : ""}" onclick="ntaGo(${i})">${j + 1}</button>`).join("")}</div>`}`).join("")}</div>`}</div>`;
   $("nscr").scrollTop = old;
   math($("nscr"));
 }
@@ -269,7 +309,7 @@ function ntaClear() {
 function ntaCover(kind) {
   const d = document.createElement("div");
   d.className = "cover";
-  const back = `<button class="blue" onclick="this.closest('.cover').remove()">Back to test</button>`;
+  const back = `<button class="blue wide" onclick="this.closest('.cover').remove()">Back to test</button>`;
   if (kind === "rules") d.innerHTML = NS_RULES + back;
   else if (kind === "paper") d.innerHTML = back + sq().map((q, i) => `<hr><b>${i + 1}. ${esc(q.subject)}</b>${qBody(q)}${q.type === "mcq" ? q.options.map((o, j) => `<div>(${j + 1}) ${lt(o)}</div>`).join("") : ""}`).join("") + "<br>" + back;
   else d.innerHTML = `<h3>Exam summary</h3><table><tr><th>Section</th><th>Questions</th><th>Answered</th><th>Not answered</th><th>Marked</th><th>Answered &amp; marked</th><th>Not visited</th></tr>${ntaGroups().map(([k, l]) => `<tr><td>${k}</td><td>${l.length}</td>${[2, 1, 3, 4, 0].map((s) => `<td>${l.filter(([q]) => (act.statuses[q.id] || 0) === s).length}</td>`).join("")}</tr>`).join("")}</table><p>Are you sure you want to submit? You cannot change answers afterwards.</p><button class="blue" onclick="finalize(false)">Yes, submit</button> ${back.replace("Back to test", "No")}`;
