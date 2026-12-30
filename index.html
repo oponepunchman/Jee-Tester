@@ -45,6 +45,10 @@
           s.onerror = bad;
           s.onload = function () {
             if (done) return;
+            var m = add("script", { src: b + "contrib/mhchem.min.js" });
+            m.onerror = bad;
+            m.onload = function () {
+            if (done) return;
             var a = add("script", { src: b + "contrib/auto-render.min.js" });
             a.onerror = bad;
             a.onload = function () {
@@ -53,6 +57,7 @@
               clearTimeout(tm);
               window.katexReady = 1;
               document.dispatchEvent(new Event("katex-ready"));
+            };
             };
           };
         }
@@ -1427,7 +1432,7 @@
         <div class="brand"><i>JEE</i><span>Practice Platform</span></div>
         <nav class="tabs">
           <button class="tab on" data-v="home">Dashboard</button><button class="tab" data-v="practice">Practice</button
-          ><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button
+          ><button class="tab" data-v="pyq">JEE Main PYQ</button><button class="tab" data-v="sessions">Sessions</button><button class="tab" data-v="focus">Timer</button
           ><button class="tab" data-v="bank">Question Bank</button><button class="tab" data-v="history">History</button
           ><button class="tab" data-v="data">Data &amp; Backup</button
           ><button class="tab" data-v="cards">Flashcards</button><button class="tab" data-v="settings">Settings</button>
@@ -1438,6 +1443,7 @@
         <section id="v-home"></section>
         <section id="v-practice" class="hidden"></section>
         <section id="v-sessions" class="hidden"></section>
+        <section id="v-pyq" class="hidden"></section>
         <section id="v-focus" class="hidden"></section>
         <section id="v-bank" class="hidden"></section>
         <section id="v-history" class="hidden"></section>
@@ -2252,12 +2258,13 @@
       function show(v) {
         view = v;
         document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-        ["home", "practice", "sessions", "focus", "bank", "history", "data", "settings", "cards"].forEach((x) =>
+        ["home", "practice", "pyq", "sessions", "focus", "bank", "history", "data", "settings", "cards"].forEach((x) =>
           $("v-" + x).classList.toggle("hidden", x !== v),
         );
         ({
           home: rHome,
           practice: rPractice,
+          pyq: () => rPyq(),
           sessions: rSessions,
           focus: rFocus,
           bank: rBank,
@@ -2662,6 +2669,11 @@
           act.scheme.mcq = [4, -1];
           act.scheme.numerical = [4, -1];
         }
+        if (opt && opt.nta) {
+          act.nta = 1;
+          act.scheme.mcq = [4, -1];
+          act.scheme.numerical = [4, -1];
+        }
         act.statuses[qs[0].id] = 1;
         saveAct();
         enterCBT();
@@ -2674,6 +2686,7 @@
         cur = () => sq()[act.idx];
       function enterCBT() {
         if (!act) return;
+        if (act.nta) return ntaEnter();
         $("portal").classList.add("hidden");
         $("cbt").classList.remove("hidden");
         const t = act.mode === "test";
@@ -3034,7 +3047,13 @@
         if (!act || act.submitted) return;
         stopTimer();
         const qs = sq(),
-          r = report(qs, auto);
+          r = report(qs, auto),
+          wasNta = act.nta;
+        if (wasNta) {
+          r.nta = 1;
+          r.violations = act.violations || 0;
+          ntaExit();
+        }
         r.items.forEach((it, i) => rec(qs[i], it.status, 1));
         putMeta(LS_QS, qst);
         if (act.mode === "test") {
@@ -3054,6 +3073,8 @@
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         show("history");
         review(0);
+        if (wasNta && aiCfg().key) getAI(); // AI analysis starts by itself
+        else if (wasNta) toast("Add a Groq API key in Data & Backup to get AI analysis");
         if (auto) toast("Time up — test auto-submitted");
       }
       function restartSession() {
@@ -3978,7 +3999,8 @@ If you believe the official answer is wrong, add a final section "Note on the an
           ]
             .map(([l, v]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`)
             .join("")}</div>` +
-            (r.mock ? subjTable(r) : "") +
+            (r.mock || r.nta ? subjTable(r) : "") +
+            (r.nta ? `<p class="sm mu">Screen lock interruptions: ${r.violations}</p>` : "") +
             analysisHtml(rowsOf(r), r.title, 0, i) +
             `<h3 style="margin-top:14px">Question review</h3>` +
             r.items
@@ -4612,7 +4634,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
       }
 
       /* ---- JEE Main mock (per subject: 20 single-answer + 10 numerical, attempt any 5 numerical, +4 / -1) ---- */
-      const MOCK_SUBJ = ["Physics", "Chemistry", "Mathematics"];
+      const MOCK_SUBJ = ["Mathematics", "Physics", "Chemistry"];
       function mockPick() {
         const out = [];
         MOCK_SUBJ.forEach((s) => {
@@ -4625,7 +4647,7 @@ If you believe the official answer is wrong, add a final section "Note on the an
             });
             return l.sort((a, b) => rk.get(a.id) - rk.get(b.id)).slice(0, n);
           }; // never answered first, then wrong, then correct
-          out.push(...take("mcq", 20), ...take("num", 10));
+          out.push(...take("mcq", 20), ...take("num", 5));
         });
         return out;
       }
@@ -4633,19 +4655,19 @@ If you believe the official answer is wrong, add a final section "Note on the an
         const rows = MOCK_SUBJ.map((s) => {
             const a = bank.filter((q) => q.subject === s && q.type === "mcq").length,
               b = bank.filter((q) => q.subject === s && q.type === "numerical").length;
-            return { s, a, b, ua: Math.min(20, a), ub: Math.min(10, b) };
+            return { s, a, b, ua: Math.min(20, a), ub: Math.min(5, b) };
           }),
           tot = rows.reduce((n, r) => n + r.ua + r.ub, 0),
-          ma = rows.reduce((n, r) => n + 4 * r.ua + 4 * Math.min(5, r.ub), 0);
-        return `<p>A real JEE Main paper has <b>90 questions</b>. Each subject has <b>Section A</b> with 20 single-answer questions and <b>Section B</b> with 10 numerical questions, of which you attempt any 5. Marking is +4 for a correct answer and −1 for a wrong one, in 3 hours.</p>
-  <div class="scroll"><table><thead><tr><th>Subject</th><th>Section A (single answer)</th><th>Section B (numerical)</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.s}</b></td><td>${r.ua} of 20 <span class="sm mu">(${r.a} in your bank)</span></td><td>${r.ub} of 10 <span class="sm mu">(${r.b} in your bank)</span></td></tr>`).join("")}</tbody></table></div>
-  ${rows.every((r) => r.a >= 20 && r.b >= 10) ? "" : `<p class="sm" style="color:var(--am)">Your bank has fewer questions than a real paper, so this mock uses what you have, with the time scaled down. Multiple-correct questions are not used, because JEE Main has none.</p>`}
-  <p class="sm mu">Questions you have never answered are picked first, then ones you got wrong, then the rest.</p><button class="btn p" onclick="startMock()" ${tot ? "" : "disabled"}>Start mock: ${tot} questions, ${Math.max(20, Math.round((180 * tot) / 90))} min, ${ma} marks</button>`;
+          ma = rows.reduce((n, r) => n + 4 * r.ua + 4 * r.ub, 0);
+        return `<p>A real JEE Main paper has <b>75 questions</b>. Each subject has <b>Section A</b> with 20 single-answer questions and <b>Section B</b> with 5 numerical questions, all compulsory. Marking is +4 for a correct answer and −1 for a wrong one, in 3 hours.</p>
+  <div class="scroll"><table><thead><tr><th>Subject</th><th>Section A (single answer)</th><th>Section B (numerical)</th></tr></thead><tbody>${rows.map((r) => `<tr><td><b>${r.s}</b></td><td>${r.ua} of 20 <span class="sm mu">(${r.a} in your bank)</span></td><td>${r.ub} of 5 <span class="sm mu">(${r.b} in your bank)</span></td></tr>`).join("")}</tbody></table></div>
+  ${rows.every((r) => r.a >= 20 && r.b >= 5) ? "" : `<p class="sm" style="color:var(--am)">Your bank has fewer questions than a real paper, so this mock uses what you have, with the full 180 minutes. Multiple-correct questions are not used, because JEE Main has none.</p>`}
+  <p class="sm mu">Questions you have never answered are picked first, then ones you got wrong, then the rest.</p><button class="btn p" onclick="startMock()" ${tot ? "" : "disabled"}>Start mock: ${tot} questions, 180 min, ${ma} marks</button>`;
       }
       function startMock() {
         const l = mockPick();
         if (!l.length) return alert("Your bank has no single-answer or numerical questions.");
-        start(l, "test", "JEE Main Mock", { mock: 1, dur: Math.max(1200, Math.round((10800 * l.length) / 90)) });
+        ntaIntro(-1); // same NTA screen as previous year papers
       }
       const mockMax = (qs) => {
         const t = {};
@@ -7452,5 +7474,6 @@ ${ccCard()}`;
       }
       boot();
     </script>
+    <script src="nta.js"></script>
   </body>
 </html>
