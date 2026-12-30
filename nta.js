@@ -71,7 +71,24 @@ function rPyq() {
       const n = ntaPick(p).length;
       return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--bd);padding:12px 0"><div><b>${esc(p.key)}</b><div class="sm mu">${n} of 75 questions${n < 75 ? " (incomplete paper)" : ""}${p.shift ? "" : " · no shift in data, so this is a random set from that year"}</div></div><button class="btn p" onclick="ntaIntro(${i})">Start paper</button></div>`;
     }).join("") : `<p>No papers yet. Import a question bank with <b>year</b> (and ideally <b>shift</b>) on each question.</p>`) +
-    `<button class="btn" onclick="$('imp').click()">Import questions</button></div>`;
+    `<button class="btn" onclick="$('imp').click()">Import questions</button>${ps.length ? ` <button class="btn d" onclick="ntaRemoveAll()">Remove all papers</button>` : ""}</div>`;
+}
+
+function ntaRemoveAll() {
+  const qs = ntaPapers().flatMap((p) => p.qs), ids = new Set(qs.map((q) => q.id));
+  if (sessions.some((x) => x.qIds.some((id) => ids.has(id))))
+    return alert("An unfinished session uses these questions. Finish or delete it in the Sessions tab first.");
+  if (prompt(`This removes ${qs.length} questions from all papers, including from Practice and Question Bank.\nYou can restore them under Data & Backup > Deleted chapters.\n\nType DELETE to confirm.`) !== "DELETE") return;
+  trash.unshift({ ts: new Date().toISOString(), subject: "All subjects", chapter: "JEE Main papers", questions: clone(qs) });
+  trash = trash.slice(0, 20);
+  putMeta(LS_TRASH, trash);
+  delIds = [...new Set([...delIds, ...ids])];
+  putMeta(LS_DEL, delIds);
+  bank = bank.filter((q) => !ids.has(q.id));
+  idbSet(LS_BANK, bank);
+  autoBackup();
+  toast(`Removed ${qs.length} questions`);
+  show("pyq");
 }
 
 /* ---- screen, fullscreen lock, keyboard block ---- */
