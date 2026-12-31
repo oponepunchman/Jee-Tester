@@ -94,6 +94,10 @@ css.textContent += `
 #nta:not(.modern) .opt2 input{appearance:none;width:34px;height:34px;margin:0;border:2px solid #bbb;border-radius:50%;background:#fff}
 #nta:not(.modern) .opt2 input:checked{border-color:#2d70b6;box-shadow:inset 0 0 0 6px #fff;background:#2d70b6}
 #nta:not(.modern) .ifoot .blue,#nta:not(.modern) .foot>.blue{border-radius:99px;padding:12px 28px}
+#nta.modern .onum{display:none}
+#nta:not(.modern) .foot button.pur[onclick="ntaSave(1,0)"]{background:#ec971f;border-color:#ec971f}
+#nta:not(.modern) .foot button.pur[onclick="ntaSave(1,1)"]{background:#337ab7;border-color:#337ab7}
+#nta:not(.modern) .foot button.sub{background:#5cb85c;border-color:#5cb85c}
 @media(max-width:800px){#nta .tog{right:270px}#nta .tog.shut{right:0}}`;
 const font = document.createElement("link");
 font.rel = "stylesheet";
@@ -138,6 +142,145 @@ function rPyq() {
     (ps.length ? ps.map((p, i) => {
       const n = ntaPick(p).length;
       return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--bd);padding:12px 0"><div><b>${esc(p.key)}</b><div class="sm mu">${n} of 75 questions${n < 75 ? " (incomplete paper)" : ""}${p.shift ? "" : " · no shift in data, so this is a random set from that year"}</div></div><button class="btn p" onclick="ntaIntro(${i})">Start paper</button></div>`;
+    }).join("") : `<p>No papers yet. Import a question bank with <b>year</b> (and ideally <b>shift</b>) on each question.</p>`) +
+    `<button class="btn" onclick="$('imp').click()">Import questions</button>${ps.length ? ` <button class="btn d" onclick="ntaRemoveAll()">Remove all papers</button>` : ""}</div>`;
+}
+
+function ntaRemoveAll() {
+  const qs = ntaPapers().flatMap((p) => p.qs), ids = new Set(qs.map((q) => q.id));
+  if (sessions.some((x) => x.qIds.some((id) => ids.has(id))))
+    return alert("An unfinished session uses these questions. Finish or delete it in the Sessions tab first.");
+  if (prompt(`This removes ${qs.length} questions from all papers, including from Practice and Question Bank.\nYou can restore them under Data & Backup > Deleted chapters.\n\nType DELETE to confirm.`) !== "DELETE") return;
+  trash.unshift({ ts: new Date().toISOString(), subject: "All subjects", chapter: "JEE Main papers", questions: clone(qs) });
+  trash = trash.slice(0, 20);
+  putMeta(LS_TRASH, trash);
+  delIds = [...new Set([...delIds, ...ids])];
+  putMeta(LS_DEL, delIds);
+  bank = bank.filter((q) => !ids.has(q.id));
+  idbSet(LS_BANK, bank);
+  autoBackup();
+  toast(`Removed ${qs.length} questions`);
+  show("pyq");
+}
+
+/* ---- screen, fullscreen lock, keyboard block ---- */
+function ntaRoot() {
+  let e = $("nta");
+  if (!e) { e = document.createElement("div"); e.id = "nta"; document.body.append(e); }
+  e.className = ntaStyle() === "modern" ? "modern" : "";
+  return e;
+}
+const canFS = () => !!document.documentElement.requestFullscreen;
+async function ntaFS() {
+  try {
+    await document.documentElement.requestFullscreen();
+    await navigator.keyboard?.lock?.(); // Chrome/Edge: Esc must then be held to leave
+  } catch {}
+}
+["keydown", "keypress", "keyup"].forEach((t) => window.addEventListener(t, (e) => {
+  if (NT.on) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true));
+["contextmenu", "copy", "cut", "paste", "selectstart", "dragstart"].forEach((t) => document.addEventListener(t, (e) => NT.on && e.preventDefault(), true));
+window.addEventListener("beforeunload", (e) => { if (NT.on) { saveAct(); e.preventDefault(); e.returnValue = ""; } });
+function ntaLock() {
+  if (!NT.on || $("nlock")) return;
+  const d = document.createElement("div");
+  d.id = "nlock"; d.className = "lock";
+  d.innerHTML = `<h2>Test screen locked</h2><p>Return to full screen to continue. The timer is still running.</p><button class="blue" onclick="ntaUnlock()">Return to test</button>`;
+  ntaRoot().append(d);
+}
+async function ntaUnlock() {
+  await ntaFS();
+  if (document.fullscreenElement || !canFS()) $("nlock")?.remove();
+}
+function ntaViolation() {
+  if (!NT.on || !act) return;
+  act.violations = (act.violations || 0) + 1;
+  saveAct(); ntaLock();
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) ntaViolation(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && !$("nlock")) ntaViolation(); });
+
+/* ---- instructions ---- */
+const nsSym = (c, t) => `<p><span class="q sym ${c}"></span><br>${t}</p>`;
+const NS_RULES = `<div class="rules"><p><b>Please read the instructions carefully</b></p><p><b>General Instructions:</b></p>
+<p>1. Total duration of JEE Main Paper is <b>180 min</b>. It contains <b>75 questions</b>.</p>
+<p>2. The countdown timer at the top right shows your remaining time. When it reaches zero, the examination ends by itself. You do not need to submit it.</p>
+<p>3. There are 3 subjects (Mathematics, Physics and Chemistry), each with 2 sections:<br>(a) Section A has <b>20</b> Multiple-Choice Questions.<br>(b) Section B has <b>5</b> Numerical Value questions.<br>Every question carries +4 if correct, −1 if wrong and 0 if unanswered.</p>
+<p>4. The Question Palette on the right shows the status of each question:</p>
+${nsSym("s0", "You have not visited the question yet.")}${nsSym("s1", "You have not answered the question.")}${nsSym("s2", "You have answered the question.")}${nsSym("s3", "You have NOT answered the question, but have marked it for review.")}${nsSym("s4", "Answered and Marked for Review. It will be considered for evaluation.")}
+<p>5. Use the &gt; arrow beside the palette to collapse it, and &lt; to show it again.</p>
+<p>6. Use ↓ and ↑ to go to the bottom or top of the question.</p>
+<p>7. A palette number opens that question directly. It does <b>NOT</b> save your answer to the current question.</p>
+<p>8. <b>Save &amp; Next</b> saves your answer. <b>Mark for Review &amp; Next</b> saves it, marks it and moves on.</p>
+<p>9. To choose an option, click its button. Click it again or use Clear Response to deselect it. Section B answers are integers (round to the nearest integer), entered with the on-screen keypad.</p>
+<p>10. Section names are on the top bar. Save &amp; Next on the last question of a section takes you to the next section. You can move between sections at any time.</p>
+<p>11. The keyboard is disabled. Leaving full screen or switching tabs locks the screen and is recorded.</p></div>`;
+function ntaIntro(i) {
+  const p = i < 0 ? { key: "JEE Main Mock" } : ntaPapers()[i];
+  ntaRoot().innerHTML = `<div class="scr"><h3>Instructions:</h3><hr><h2>${esc(p.key)}</h2>${NS_RULES}</div><div class="foot ifoot"><div><select aria-label="Language"><option>ENGLISH</option></select><br><label><input type="checkbox" id="nagree" style="width:auto" onchange="$('ngo').disabled=!this.checked"> I have read and understood the instructions. I agree that if I don’t adhere to the exam guidelines, I will be disqualified</label></div><span><button onclick="$('nta').remove()">Cancel</button> <button class="blue" id="ngo" disabled onclick="ntaBegin(${i})">Proceed</button></span></div>`;
+}
+function ntaBegin(i) {
+  const p = i < 0 ? { key: "JEE Main Mock" } : ntaPapers()[i];
+  ntaFS();
+  start(i < 0 ? mockPick() : ntaPick(p), "test", p.key, { nta: 1, dur: NS_DUR });
+}
+function ntaEnter() {
+  act.endAt = act.endAt || Date.now() + NS_DUR * 1000;
+  NT.on = true; NT.shut = {}; NT.last = Date.now();
+  if (window.innerWidth < 800) NT.hidePal = true;
+  ntaGo(act.idx);
+  if (canFS() && !document.fullscreenElement) { ntaFS(); setTimeout(() => !document.fullscreenElement && ntaLock(), 800); }
+  clearInterval(NT.tick);
+  NT.tick = setInterval(ntaTick, 500);
+  ntaTick();
+}
+function ntaTick() {
+  if (!act || !NT.on) return;
+  const d = Math.floor((Date.now() - NT.last) / 1000), id = act.qIds[act.idx];
+  if (d) { act.timeSpent[id] = (act.timeSpent[id] || 0) + d; NT.last += d * 1000; saveActSoon(); }
+  act.remainingSec = Math.max(0, Math.ceil((act.endAt - Date.now()) / 1000));
+  const e = $("ntime");
+  if (e) {
+    e.textContent = "Remaining Time " + fmt(act.remainingSec);
+    e.classList.toggle("low", act.remainingSec <= 300);
+  }
+  if (!act.remainingSec) finalize(true);
+}
+function ntaExit() {
+  NT.on = false;
+  clearInterval(NT.tick);
+  navigator.keyboard?.unlock?.();
+  $("nta")?.remove();
+}
+
+/* ---- question screen ---- */
+const ntaSec = (q) => `PART-${NS_SUB.indexOf(q.subject) + 1} : ${q.subject.toUpperCase()}(SECTION-${q.type === "numerical" ? "B" : "A"})`;
+function ntaGroups() {
+  const g = new Map();
+  sq().forEach((q, i) => { const k = ntaSec(q); if (!g.has(k)) g.set(k, []); g.get(k).push([q, i]); });
+  return [...g];
+}
+function ntaGo(i) {
+  act.idx = i;
+  const q = cur();
+  if (!act.statuses[q.id]) act.statuses[q.id] = 1;
+  NT.draft = act.responses[q.id];
+  NT.shut = Object.fromEntries(ntaGroups().map(([k]) => [k, k !== ntaSec(q)]));
+  ntaDraw(); saveAct();
+}
+function ntaDraw() {
+  const q = cur(), groups = ntaGroups(), num = q.type === "numerical",
+    n = groups.find(([k]) => k === ntaSec(q))[1].findIndex(([, i]) => i === act.idx) + 1;
+  const body = num
+    ? `<div class="numbox">${esc(NT.draft ?? "")}</div><div class="pad"><button style="grid-column:1/4" onclick="ntaKey('back')">backspace</button>${[7,8,9,4,5,6,1,2,3,0,...(sq().some((x) => x.type === "numerical" && !Number.isInteger(+x.answer)) ? ["."] : []),"-"].map((k) => `<button onclick="ntaKey('${k}')">${k}</button>`).join("")}<button style="grid-column:1/4" onclick="ntaKey('clear')">Clear all</button></div>`
+    : q.options.map((o, i) => `<div class="opt2" onclick="ntaOpt('${"ABCD"[i]}')"><input type="radio" tabindex="-1" ${NT.draft === "ABCD"[i] ? "checked" : ""}><span class="onum">(${i + 1})</span><div>${lt(o)}</div></div>`).join("");
+  const old = $("nscr")?.dataset.q === q.id ? $("nscr").scrollTop : 0;
+  ntaRoot().innerHTML = `<div class="bar1"><b>${esc(act.title)}</b><span style="display:flex;gap:14px;align-items:center"><b id="ntime">Remaining Time ${fmt(act.remainingSec)}</b><span style="font-size:28px">👤</span><span>Candidate</span></span></div>
+<div class="prog"><i style="width:${(100 * act.qIds.filter((id) => [2, 4].includes(act.statuses[id])).length) / act.qIds.length}%"></i></div>
+<div class="tabs2">${groups.map(([k, l]) => `<button class="${k === ntaSec(q) ? "blue" : ""}" onclick="ntaGo(${l[0][1]})">${k}</button>`).join("")}</div>
+<div class="body2"><div class="left"><div class="foot"><b>Question ${n}</b><span><button onclick="ntaCover('paper')">Question paper</button> <button onclick="ntaCover('rules')">Instructions</button> <button onclick="$('nscr').scrollTop=1e6">↓</button> <button onclick="$('nscr').scrollTop=0">↑</button></span></div>
+<div class="scr"-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--bd);padding:12px 0"><div><b>${esc(p.key)}</b><div class="sm mu">${n} of 75 questions${n < 75 ? " (incomplete paper)" : ""}${p.shift ? "" : " · no shift in data, so this is a random set from that year"}</div></div><button class="btn p" onclick="ntaIntro(${i})">Start paper</button></div>`;
     }).join("") : `<p>No papers yet. Import a question bank with <b>year</b> (and ideally <b>shift</b>) on each question.</p>`) +
     `<button class="btn" onclick="$('imp').click()">Import questions</button>${ps.length ? ` <button class="btn d" onclick="ntaRemoveAll()">Remove all papers</button>` : ""}</div>`;
 }
